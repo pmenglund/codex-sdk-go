@@ -312,6 +312,10 @@ Existing dynamic tool callbacks can still return `ContentItems` and
 return `StructuredContent` as raw JSON. A reply can also carry `ErrorMessage`
 with `Success: false`. Send one result form per reply.
 
+Numbers in `DynamicToolCallParams.Arguments` decode as `json.Number`,
+including inside objects and arrays. Update callback code that expects
+`float64` to read `json.Number` and convert it as needed.
+
 Thread listing supports `IncludedThreadIDs` and `CurrentAccountOnly`. A
 present empty inclusion list matches no threads. Partial thread-search
 notifications preserve their JSON-RPC request ID, including large numeric IDs.

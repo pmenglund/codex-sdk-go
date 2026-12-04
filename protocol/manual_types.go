@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -188,6 +189,8 @@ const (
 // CommandExecutionApprovalDecision preserves simple, structured, and future
 // command-approval decisions. Checked constructors accept only known variants;
 // JSON decoding retains well-formed future string or single-key object variants.
+// Use execpolicy_amendment or network_policy_amendment in structured decisions.
+// Earlier camelCase spellings are also accepted and retain their original JSON.
 type CommandExecutionApprovalDecision struct {
 	raw   json.RawMessage
 	kind  CommandExecutionApprovalDecisionKind
@@ -251,11 +254,11 @@ func (d *CommandExecutionApprovalDecision) decode(data []byte, requireKnown bool
 			return fmt.Errorf("unknown command approval decision %q", kind)
 		}
 		if known {
-			required := "execpolicyAmendment"
+			required, legacy := "execpolicy_amendment", "execpolicyAmendment"
 			if kind == CommandExecutionApprovalDecisionKindApplyNetworkPolicyAmendment {
-				required = "networkPolicyAmendment"
+				required, legacy = "network_policy_amendment", "networkPolicyAmendment"
 			}
-			if err := requireDecisionObjectField(body, required); err != nil {
+			if err := requireDecisionObjectField(body, required, legacy); err != nil {
 				return fmt.Errorf("command approval decision %q: %w", kind, err)
 			}
 		}
@@ -288,13 +291,19 @@ func isStructuredCommandExecutionApprovalDecisionKind(kind CommandExecutionAppro
 	}
 }
 
-func requireDecisionObjectField(body json.RawMessage, field string) error {
+func requireDecisionObjectField(body json.RawMessage, field string, aliases ...string) error {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(body, &object); err != nil {
 		return errors.New("variant payload must be an object")
 	}
-	value, ok := object[field]
-	if !ok || string(value) == "null" {
+	value := object[field]
+	for _, alias := range aliases {
+		if value != nil {
+			break
+		}
+		value = object[alias]
+	}
+	if value == nil || string(value) == "null" {
 		return fmt.Errorf("required field %q is missing", field)
 	}
 	return nil
@@ -890,6 +899,15 @@ type MCPResourceReadParamsMeta map[string]json.RawMessage
 
 // SanitizedMCPResourceReadParamsJSONMeta is the standalone schema spelling.
 type SanitizedMCPResourceReadParamsJSONMeta = MCPResourceReadParamsMeta
+
+// UnmarshalJSON decodes dynamic tool arguments with json.Number for numeric
+// values, including numbers nested in objects and arrays.
+func (params *DynamicToolCallParams) UnmarshalJSON(data []byte) error {
+	type wireParams DynamicToolCallParams
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return decoder.Decode((*wireParams)(params))
+}
 
 // DynamicToolCallResponse returns content items, structured JSON, or an error
 // message from a dynamic tool callback. Use one result field per reply.

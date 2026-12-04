@@ -5,6 +5,23 @@ import (
 	"testing"
 )
 
+func TestDynamicToolCallArgumentsPreserveNumbers(t *testing.T) {
+	for _, arguments := range []string{
+		`9007199254740993`,
+		`{"nested":[-9007199254740993,1.234567890123456789,1e400]}`,
+	} {
+		var params DynamicToolCallParams
+		if err := json.Unmarshal([]byte(`{"arguments":`+arguments+`}`), &params); err != nil {
+			t.Errorf("decode %s: %v", arguments, err)
+			continue
+		}
+		raw, err := json.Marshal(params.Arguments)
+		if err != nil || string(raw) != arguments {
+			t.Errorf("arguments = %s, %v; want %s", raw, err, arguments)
+		}
+	}
+}
+
 func TestDynamicToolCallResponseWireForms(t *testing.T) {
 	for _, payload := range []string{
 		`{"contentItems":[{"type":"inputText","text":"done"}],"success":true}`,
