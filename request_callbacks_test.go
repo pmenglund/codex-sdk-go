@@ -155,12 +155,15 @@ func TestNewInstallsPreferredRequestHandler(t *testing.T) {
 				writeLine(rpc.JSONRPCNotification{Method: "initialized"}),
 				readLine(rpc.JSONRPCRequest{ID: rpc.NewIntRequestID(9), Method: "item/fileChange/requestApproval", Params: mustRaw(map[string]any{"threadId": "thr", "turnId": "turn", "itemId": "item"})}),
 				writeLine(rpc.JSONRPCResponse{ID: rpc.NewIntRequestID(9), Result: mustRaw(protocol.FileChangeRequestApprovalResponse{Decision: protocol.FileChangeApprovalDecisionDecline})}),
+				writeLine(rpc.JSONRPCNotification{Method: "test/afterApproval"}),
 			}),
 			ClientInfo: info,
 			RequestHandler: &ServerRequestCallbacks{
 				ApproveFileChange: func(context.Context, protocol.FileChangeRequestApprovalParams) (*protocol.FileChangeRequestApprovalResponse, error) {
-					called <- struct{}{}
-					return &protocol.FileChangeRequestApprovalResponse{Decision: protocol.FileChangeApprovalDecisionDecline}, nil
+					return rpc.DeferServerResponse(func(context.Context) (*protocol.FileChangeRequestApprovalResponse, error) {
+						called <- struct{}{}
+						return &protocol.FileChangeRequestApprovalResponse{Decision: protocol.FileChangeApprovalDecisionDecline}, nil
+					})
 				},
 			},
 		})
@@ -172,7 +175,10 @@ func TestNewInstallsPreferredRequestHandler(t *testing.T) {
 		select {
 		case <-called:
 		default:
-			t.Fatal("preferred request handler was not called")
+			t.Fatal("preferred request handler did not run its deferred resolver")
+		}
+		if err := client.Client().Notify(context.Background(), "test/afterApproval", nil); err != nil {
+			t.Fatalf("expected deferred reply before the next write: %v", err)
 		}
 	})
 }

@@ -267,6 +267,31 @@ callbacks := &codex.ServerRequestCallbacks{
 client, err := codex.New(ctx, codex.Options{RequestHandler: callbacks})
 ```
 
+For a human approval that may stay pending, return a deferred response from
+the callback. This lets the client deliver approvals from other threads while
+the app waits for a decision.
+
+```go
+callbacks := &codex.ServerRequestCallbacks{
+    ApproveCommandExecution: func(_ context.Context, request protocol.CommandExecutionRequestApprovalParams) (*protocol.CommandExecutionRequestApprovalResponse, error) {
+        return rpc.DeferServerResponse(func(ctx context.Context) (*protocol.CommandExecutionRequestApprovalResponse, error) {
+            decision, err := askUser(ctx, request)
+            if err != nil {
+                return nil, err
+            }
+            return &protocol.CommandExecutionRequestApprovalResponse{Decision: decision}, nil
+        })
+    },
+}
+```
+
+Implement `askUser` to present the request and wait for a decision using the
+resolver context. Codex resolving the request or closing the connection
+cancels that context. The client allows 64 pending deferred replies by default.
+When it reaches that limit, it sends `rpc.ServerRequestBusyCode` without
+running the resolver. Low-level clients can set
+`rpc.ClientOptions.MaxDeferredServerRequests` to change the limit.
+
 `Options.ApprovalHandler` and the broad generated `rpc.ServerRequestHandler`
 remain as deprecated compatibility surfaces. Low-level handlers that must
 implement only selected methods can embed `rpc.UnimplementedServerRequestHandler`.

@@ -9,8 +9,10 @@ import (
 
 // ServerRequestCallbacks is a forward-compatible set of optional callbacks for
 // requests initiated by the app-server. Unset callbacks report
-// rpc.ErrServerRequestUnsupported. The client may invoke different callbacks
-// concurrently; callbacks that share state must synchronize access to it.
+// rpc.ErrServerRequestUnsupported. The client may invoke callbacks concurrently,
+// so callbacks that share state must synchronize access to it.
+// Callbacks that need to wait for a decision can return rpc.DeferServerResponse
+// with a resolver that waits outside the request worker.
 type ServerRequestCallbacks struct {
 	// RefreshAuthTokens handles account/chatgptAuthTokens/refresh.
 	RefreshAuthTokens func(context.Context, protocol.ChatgptAuthTokensRefreshParams) (*protocol.ChatgptAuthTokensRefreshResponse, error)
