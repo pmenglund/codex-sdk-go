@@ -123,6 +123,22 @@ func TestProtocol0174PartialThreadSearch(t *testing.T) {
 	}
 }
 
+func TestDispatchToolCallPreservesArgumentNumbers(t *testing.T) {
+	const arguments = `{"nested":[{"value":9007199254740993}],"small":2}`
+	handler := &dynamicToolReplyHandler{}
+	_, err := dispatchServerRequest(context.Background(), handler, JSONRPCRequest{
+		ID: NewIntRequestID(11), Method: "item/tool/call",
+		Params: json.RawMessage(`{"threadId":"thread","turnId":"turn","callId":"call","tool":"lookup","arguments":` + arguments + `}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(handler.params.Arguments)
+	if err != nil || string(encoded) != arguments {
+		t.Fatalf("callback arguments = %s, %v; want %s", encoded, err, arguments)
+	}
+}
+
 func TestProtocol0174DynamicToolCallbackReplies(t *testing.T) {
 	message := "unavailable"
 	tests := []struct {

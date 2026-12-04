@@ -31,6 +31,8 @@ func TestCommandExecutionApprovalDecision(t *testing.T) {
 		map[string]any{"acceptForSession": map[string]any{}},
 		map[string]any{"decline": map[string]any{}},
 		map[string]any{"cancel": map[string]any{}},
+		map[string]any{"acceptWithExecpolicyAmendment": map[string]any{"execpolicy_amendment": nil}},
+		map[string]any{"applyNetworkPolicyAmendment": map[string]any{"network_policy_amendment": nil}},
 		map[string]any{"unknown": map[string]any{}},
 		1,
 	} {
@@ -45,6 +47,38 @@ func TestCommandExecutionApprovalDecision(t *testing.T) {
 		if err := json.Unmarshal(data, &decoded); err == nil && isKnownCommandExecutionApprovalDecisionKind(decoded.Kind()) {
 			t.Fatalf("wire decoder accepted known decision with invalid representation %#v", value)
 		}
+	}
+}
+
+func TestCommandExecutionApprovalAmendmentWireForms(t *testing.T) {
+	tests := []struct {
+		kind    CommandExecutionApprovalDecisionKind
+		payload string
+	}{
+		{CommandExecutionApprovalDecisionKindAcceptWithExecpolicyAmendment, `{"acceptWithExecpolicyAmendment":{"execpolicy_amendment":["printf"]}}`},
+		{CommandExecutionApprovalDecisionKindApplyNetworkPolicyAmendment, `{"applyNetworkPolicyAmendment":{"network_policy_amendment":{"action":"allow","host":"example.com"}}}`},
+	}
+	for _, test := range tests {
+		t.Run(string(test.kind), func(t *testing.T) {
+			raw := json.RawMessage(test.payload)
+			constructed, err := NewCommandExecutionApprovalDecision(raw)
+			if err != nil {
+				t.Errorf("construct approval decision: %v", err)
+			}
+			var decoded CommandExecutionApprovalDecision
+			if err := json.Unmarshal(raw, &decoded); err != nil {
+				t.Fatalf("decode approval decision: %v", err)
+			}
+			for _, decision := range []CommandExecutionApprovalDecision{constructed, decoded} {
+				if decision.Kind() != test.kind || !decision.IsKnown() {
+					t.Errorf("decoded decision kind = %q, known = %t", decision.Kind(), decision.IsKnown())
+				}
+				encoded, err := json.Marshal(decision)
+				if err != nil || string(encoded) != test.payload {
+					t.Errorf("round trip = %s, %v; want %s", encoded, err, test.payload)
+				}
+			}
+		})
 	}
 }
 
