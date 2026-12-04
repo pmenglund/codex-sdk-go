@@ -21,7 +21,8 @@ Follow `WORKFLOW.md`. [COLIN-231](https://linear.app/bothnia/issue/COLIN-231/upd
 - [x] (2026-12-04 10:01 PST) Repeated deterministic generation and the complete local gate, native Go 1.27.4 checks, production-schema coverage, and the credential-free integration groups after the review fixes.
 - [x] (2026-12-04 10:02 PST) Staged and published the reviewed candidate as [PR #31](https://github.com/pmenglund/codex-sdk-go/pull/31). The required GitHub checks passed on the first head. Codecov patch coverage failed.
 - [x] (2026-12-04 10:04 PST) Added package-level tests for the protocol codecs and the generated OAuth comment. The local CI-style coverage profile estimates 98.3% changed-line coverage, up from 69.2%, with no production changes.
-- [ ] Pass protected PR checks, merge, and verify automatic publication and the exact annotated tag target. Close COLIN-231.
+- [x] (2026-12-04 10:07 PST) Passed required Quality and Codecov project and patch checks on reviewed head `537def664dd2d42107c3e3c940466f8a77f99ebf`. Merged PR #31 through protection and removed the remote update branch.
+- [x] (2026-12-04 10:09 PST) Verified the automatic Release passed validation, Quality, credentialed E2E and publication. Independently confirmed the immutable annotated SDK tag resolves to the exact gated merge.
 
 ## Surprises & Discoveries
 
@@ -39,7 +40,9 @@ The stable export adds four account and model-provider requests and one partial 
 
 ## Outcomes & Retrospective
 
-The source refresh, local qualification, and independent reviews are complete. The Go SDK keeps legacy Gateway OAuth signatures, the login result map, existing dynamic tool handlers, and realtime voice constants. It adds typed provider operations, optional OAuth arguments and a device-prompt reader, three dynamic tool response forms, partial search notifications, and metadata fields. Protected publication is pending.
+SDK v0.174.0 is published for Codex 0.174.0. The Go SDK keeps legacy Gateway OAuth signatures, the login result map, existing dynamic tool handlers, and realtime voice constants. It adds typed provider operations, optional OAuth arguments and a device-prompt reader, three dynamic tool response forms, partial search notifications, and metadata fields.
+
+The stable schema exports matched byte for byte. The local updater, the second Go compiler, the credential-free CLI checks, the protected PR, and every automatic Release job passed. The coverage follow-up demonstrated why cross-package RPC tests and direct protocol-package tests are both useful when the CI coverage profile is collected per package.
 
 ## Context and Orientation
 
@@ -84,6 +87,10 @@ QA identified callback integration coverage and request-ID validation gaps. The 
 `updater-reviewed.log` records the successful local gate on the final candidate, including two identical generations and a clean govulncheck result. The reviewed generator and package manifest matched after regeneration.
 
 The first Codecov patch result exposed a coverage attribution gap. RPC integration tests exercise the protocol codecs, but CI's per-package coverage profile does not attribute those calls to the protocol package. Protocol-package fixtures now cover the decoder directly, and the generator test covers the legacy optional-parameter branch.
+
+[PR #31](https://github.com/pmenglund/codex-sdk-go/pull/31) merged at `98bd9bbd055139c058526e18c09366bf79865622`. The [push-triggered Release](https://github.com/pmenglund/codex-sdk-go/actions/runs/47394283069) completed successfully at 2026-12-04 10:09 PST. The [v0.174.0 tag](https://github.com/pmenglund/codex-sdk-go/tree/v0.174.0) is annotated object `ac49b226ef6cb058572587081820fe6b8e9673ca`. Both `git ls-remote` and the GitHub API resolved it to that exact gated merge. The active immutable tag rules still prohibit deletion and rewrites without bypass actors.
+
+Revision note. This closeout records the completed release and leaves the release inputs at their published versions.
 
 ## Interfaces and Dependencies
 
