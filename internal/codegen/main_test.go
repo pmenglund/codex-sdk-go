@@ -65,9 +65,9 @@ func TestDiscriminatedUnionNestedRequiredAlternatives(t *testing.T) {
 const testCodexCommit = "0123456789abcdef0123456789abcdef01234567"
 const testCodexVersion = "1.2.3"
 
-func TestStringEnumUnionKeepsApprovalKindTyped(t *testing.T) {
+func TestNamedStringEnumUnionsStayTyped(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ApprovalKind.json")
-	if err := os.WriteFile(path, []byte(`{"type":"object","properties":{"kind":{"$ref":"#/definitions/CommandExecutionApprovalKind"},"stream":{"$ref":"#/definitions/ProcessOutputStream"}},"definitions":{"CommandExecutionApprovalKind":{"oneOf":[{"type":"string","enum":["command","writeStdin"]},{"type":"string","enum":["humanCommand"],"description":"Requires a fresh human decision."}]},"ProcessOutputStream":{"oneOf":[{"type":"string","enum":["stdout","stderr"]}]}}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"type":"object","properties":{"kind":{"$ref":"#/definitions/CommandExecutionApprovalKind"},"order":{"$ref":"#/definitions/ThreadRealtimeOrder"},"stream":{"$ref":"#/definitions/ProcessOutputStream"}},"definitions":{"CommandExecutionApprovalKind":{"oneOf":[{"type":"string","enum":["command","writeStdin"]},{"type":"string","enum":["humanCommand"],"description":"Requires a fresh human decision."}]},"ThreadRealtimeOrder":{"oneOf":[{"type":"string","enum":["observedAt"],"description":"Sort by observation time."},{"type":"string","enum":["position"]}]},"ProcessOutputStream":{"oneOf":[{"type":"string","enum":["stdout","stderr"]}]}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	gen, err := generator.New(generator.Config{DefaultPackageName: "protocol", DefaultOutputName: "types_gen.go", OnlyModels: true})
@@ -87,6 +87,9 @@ func TestStringEnumUnionKeepsApprovalKindTyped(t *testing.T) {
 		`CommandExecutionApprovalKindCommand CommandExecutionApprovalKind = "command"`,
 		`CommandExecutionApprovalKindWriteStdin CommandExecutionApprovalKind = "writeStdin"`,
 		`CommandExecutionApprovalKindHumanCommand CommandExecutionApprovalKind = "humanCommand"`,
+		"type ThreadRealtimeOrder string",
+		`ThreadRealtimeOrderObservedAt ThreadRealtimeOrder = "observedAt"`,
+		`ThreadRealtimeOrderPosition ThreadRealtimeOrder = "position"`,
 	} {
 		if !strings.Contains(source, declaration) {
 			t.Fatalf("missing typed enum declaration %q:\n%s", declaration, source)

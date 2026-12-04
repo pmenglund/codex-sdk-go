@@ -294,6 +294,28 @@ before the process starts. Set `CompatibilityPolicy: codex.Warn` only after
 validating compatibility (and provide a logger to see the warning), or
 `codex.Ignore` to skip the probe. Custom transports are never probed.
 
+### Updating to protocol 0.174.0
+
+This SDK targets Codex CLI 0.174.x. The low-level client adds
+`AccountSecuritySetupRead`, `ModelProviderList`, `ModelProviderConfigWrite`,
+and `ModelProviderDefaultSet`. Custom implementations of the deprecated
+`rpc.ClientRequests` interface need the new methods. Prefer a narrow interface
+for the calls your code uses.
+
+`AccountGatewayOAuthRead` and `AccountGatewayOAuthLogin` still send requests
+without parameters. Use the `WithParams` methods to choose a provider or
+request device authorization. The login result is still a map. Its
+`DevicePrompt` method reads the optional device authorization prompt.
+
+Existing dynamic tool callbacks can still return `ContentItems` and
+`Success`. When the request advertises structured results, a callback can
+return `StructuredContent` as raw JSON. A reply can also carry `ErrorMessage`
+with `Success: false`. Send one result form per reply.
+
+Thread listing supports `IncludedThreadIDs` and `CurrentAccountOnly`. A
+present empty inclusion list matches no threads. Partial thread-search
+notifications preserve their JSON-RPC request ID, including large numeric IDs.
+
 ### Updating to protocol 0.167.2
 
 This SDK targets Codex CLI 0.167.x. `protocol.UserInput` accepts audio with

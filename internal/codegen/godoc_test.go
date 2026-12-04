@@ -83,6 +83,7 @@ func TestRPCMethodGoDoc(t *testing.T) {
 		{Method: "ping", ResponseType: "PingResponse"},
 		{Method: "thread/start", ParamsType: "ThreadStartParams", ResponseType: "ThreadStartResponse"},
 		{Method: "account/usage/read", ParamsType: "*GetAccountTokenUsageParams", ResponseType: "GetAccountTokenUsageResponse"},
+		{Method: "account/gatewayOAuth/login", ParamsType: "*GatewayOAuthLoginParams", ResponseType: "GatewayOAuthLoginResponse"},
 		{Method: "mcpServer/elicitation/request", ParamsType: "MCPServerElicitationRequestParams", ResponseType: "MCPServerElicitationRequestResponse"},
 	}
 	for _, tc := range []struct {
@@ -96,7 +97,8 @@ func TestRPCMethodGoDoc(t *testing.T) {
 			source: renderClientRequests(methods, testCodexCommit),
 			want: []string{
 				"// AccountUsageRead calls account/usage/read without optional filters.",
-				"// AccountUsageRead reads without optional filters. Use AccountUsageReadWithParams to supply parameters.",
+				"// AccountUsageRead calls account/usage/read without optional parameters. Use AccountUsageReadWithParams to supply parameters.",
+				"// AccountGatewayOauthLogin is the former spelling of AccountGatewayOAuthLogin.",
 				"// McpServerElicitationRequest is the former spelling of MCPServerElicitationRequest.",
 				"// Deprecated: use MCPServerElicitationRequest.",
 			},
