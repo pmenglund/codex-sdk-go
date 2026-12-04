@@ -545,9 +545,13 @@ type ThreadListParams struct {
 	Archived *bool   `json:"archived,omitempty"`
 	Cursor   *string `json:"cursor,omitempty"`
 	Cwd      any     `json:"cwd,omitempty"`
+	// CurrentAccountOnly limits results to threads visible to the signed-in account.
+	CurrentAccountOnly *bool `json:"currentAccountOnly,omitempty"`
 	// ExcludedThreadIDs excludes up to 100 IDs before applying the page limit.
 	// Send the same exclusions on each page; nil, null, and empty mean no exclusions.
 	ExcludedThreadIDs *[]string `json:"excludedThreadIds,omitempty"`
+	// IncludedThreadIDs restricts results before pagination. An empty list matches nothing.
+	IncludedThreadIDs *[]string `json:"includedThreadIds,omitempty"`
 	// IsPinned is retained for source compatibility with Codex versions before
 	// 0.147. Codex 0.147 ignores this filter and uses SectionID instead.
 	//
@@ -696,10 +700,48 @@ type ThreadItemsListParams struct {
 	// CursorAnchor selects an exclusive item position instead of Cursor.
 	// It requires a nonempty TurnID and cannot be combined with Cursor.
 	CursorAnchor  *ThreadItemsListAnchor      `json:"-"`
+	DeferOutput   *ThreadItemOutputDeferral   `json:"deferOutput,omitempty"`
 	Limit         ThreadItemsListParamsLimit  `json:"limit,omitempty"`
 	SortDirection *SortDirection              `json:"sortDirection,omitempty"`
 	ThreadID      string                      `json:"threadId"`
 	TurnID        ThreadItemsListParamsTurnID `json:"turnId,omitempty"`
+}
+
+// ThreadItemOutputDeferral preserves output selection as JSON. The stable
+// schema leaves its object properties unspecified.
+type ThreadItemOutputDeferral = json.RawMessage
+
+// ThreadSearchPartialNotification carries provisional matches for a search request.
+type ThreadSearchPartialNotification struct {
+	Data      []ThreadSearchResult `json:"data"`
+	RequestID json.RawMessage      `json:"requestId"`
+}
+
+// UnmarshalJSON reads a partial search batch with a string or signed 64-bit request ID.
+func (notification *ThreadSearchPartialNotification) UnmarshalJSON(data []byte) error {
+	type wire ThreadSearchPartialNotification
+	var decoded wire
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var idString *string
+	var idNumber *int64
+	if err := json.Unmarshal(decoded.RequestID, &idString); err != nil || idString == nil {
+		if err := json.Unmarshal(decoded.RequestID, &idNumber); err != nil || idNumber == nil {
+			return errors.New("partial thread search requires a string or signed 64-bit integer requestId")
+		}
+	}
+	if decoded.Data == nil {
+		return errors.New("partial thread search requires a data array")
+	}
+	*notification = ThreadSearchPartialNotification(decoded)
+	return nil
+}
+
+// ThreadSearchResult describes a thread and the matching text excerpt.
+type ThreadSearchResult struct {
+	Snippet string `json:"snippet"`
+	Thread  Thread `json:"thread"`
 }
 
 // ThreadItemsListParamsCursor retains the former string cursor type.
@@ -719,6 +761,7 @@ type SanitizedThreadItemsListParamsJSONCursor = ThreadItemsListParamsCursor
 
 type threadItemsListWire struct {
 	Cursor        json.RawMessage             `json:"cursor,omitempty"`
+	DeferOutput   *ThreadItemOutputDeferral   `json:"deferOutput,omitempty"`
 	Limit         ThreadItemsListParamsLimit  `json:"limit,omitempty"`
 	SortDirection *SortDirection              `json:"sortDirection,omitempty"`
 	ThreadID      string                      `json:"threadId"`
@@ -727,7 +770,7 @@ type threadItemsListWire struct {
 
 // MarshalJSON writes one cursor representation and validates anchor preconditions.
 func (value ThreadItemsListParams) MarshalJSON() ([]byte, error) {
-	wire := threadItemsListWire{Limit: value.Limit, SortDirection: value.SortDirection, ThreadID: value.ThreadID, TurnID: value.TurnID}
+	wire := threadItemsListWire{DeferOutput: value.DeferOutput, Limit: value.Limit, SortDirection: value.SortDirection, ThreadID: value.ThreadID, TurnID: value.TurnID}
 	if value.CursorAnchor != nil {
 		if value.Cursor != nil || value.TurnID == nil || *value.TurnID == "" || value.CursorAnchor.Kind() == "" {
 			return nil, errors.New("item anchor requires a nonempty turnId and no string cursor")
@@ -753,7 +796,7 @@ func (value *ThreadItemsListParams) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
-	result := ThreadItemsListParams{Limit: wire.Limit, SortDirection: wire.SortDirection, ThreadID: wire.ThreadID, TurnID: wire.TurnID}
+	result := ThreadItemsListParams{DeferOutput: wire.DeferOutput, Limit: wire.Limit, SortDirection: wire.SortDirection, ThreadID: wire.ThreadID, TurnID: wire.TurnID}
 	if len(wire.Cursor) > 0 && string(wire.Cursor) != "null" {
 		var cursor ThreadItemsListCursor
 		if err := json.Unmarshal(wire.Cursor, &cursor); err != nil {
@@ -801,6 +844,69 @@ type Nullable_GetAccountTokenUsageParams = *GetAccountTokenUsageParams
 
 // Nullable_GetAccountRateLimitsParams represents omitted account usage capabilities.
 type Nullable_GetAccountRateLimitsParams = *GetAccountRateLimitsParams
+
+// Nullable_GatewayOAuthLoginParams represents optional gateway login parameters.
+type Nullable_GatewayOAuthLoginParams = *GatewayOAuthLoginParams
+
+// Nullable_GatewayOAuthReadParams represents optional gateway status filters.
+type Nullable_GatewayOAuthReadParams = *GatewayOAuthReadParams
+
+// GatewayOAuthLoginResponse retains the response map and provides DevicePrompt
+// for callers that request device authorization.
+type GatewayOAuthLoginResponse = SanitizedGatewayOAuthLoginResponseJSON
+
+// SanitizedGatewayOAuthLoginResponseJSON retains the former generated login response map.
+//
+// Deprecated: use GatewayOAuthLoginResponse.
+type SanitizedGatewayOAuthLoginResponseJSON map[string]any
+
+// DevicePrompt decodes the optional device authorization prompt.
+func (response SanitizedGatewayOAuthLoginResponseJSON) DevicePrompt() (*GatewayOAuthPrompt, error) {
+	raw, err := json.Marshal(response["prompt"])
+	if err != nil {
+		return nil, err
+	}
+	var prompt *GatewayOAuthPrompt
+	if err := json.Unmarshal(raw, &prompt); err != nil {
+		return nil, err
+	}
+	return prompt, nil
+}
+
+// ModelAccessPrograms contains the access options reported for an individual model.
+type ModelAccessPrograms struct {
+	Cyber                []CyberAccessProgram  `json:"cyber"`
+	DaybreakAvailability *DaybreakAvailability `json:"daybreakAvailability,omitempty"`
+}
+
+// ModelProviderListParams is the empty argument object for modelProvider/list.
+type ModelProviderListParams struct{}
+
+// SanitizedModelProviderListParamsJSON is the standalone schema spelling.
+type SanitizedModelProviderListParamsJSON = ModelProviderListParams
+
+// MCPResourceReadParamsMeta holds arbitrary MCP metadata without changing JSON numbers.
+type MCPResourceReadParamsMeta map[string]json.RawMessage
+
+// SanitizedMCPResourceReadParamsJSONMeta is the standalone schema spelling.
+type SanitizedMCPResourceReadParamsJSONMeta = MCPResourceReadParamsMeta
+
+// DynamicToolCallResponse returns content items, structured JSON, or an error
+// message from a dynamic tool callback. Use one result field per reply.
+type DynamicToolCallResponse struct {
+	ContentItems      []DynamicToolCallOutputContentItem `json:"contentItems,omitempty"`
+	StructuredContent json.RawMessage                    `json:"structuredContent,omitempty"`
+	ErrorMessage      *string                            `json:"errorMessage,omitempty"`
+	Success           bool                               `json:"success"`
+}
+
+// DynamicToolCallResult is the result schema used by current Codex releases.
+type DynamicToolCallResult = DynamicToolCallResponse
+
+// SanitizedDynamicToolCallResponseJSON retains the former generated name.
+//
+// Deprecated: use DynamicToolCallResponse.
+type SanitizedDynamicToolCallResponseJSON = DynamicToolCallResponse
 
 // AttestationGenerateParams preserves the original server-request parameter alias.
 type AttestationGenerateParams = SanitizedAttestationGenerateParamsJSON
@@ -957,6 +1063,8 @@ type ItemCompletedNotification struct {
 	TurnID        string     `json:"turnId"`
 	Item          ThreadItem `json:"item"`
 	CompletedAtMs int64      `json:"completedAtMs"`
+	// ContentTokenCount counts native assistant-message content tokens when available.
+	ContentTokenCount *uint64 `json:"contentTokenCount,omitempty"`
 }
 
 // CodexErrorInfo preserves known and future server error strings or objects as raw JSON.

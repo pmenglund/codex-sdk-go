@@ -235,7 +235,11 @@ func TestGeneratedNotifications(t *testing.T) {
 		t.Fatalf("expected notification methods")
 	}
 	for method := range notificationParsers {
-		note, err := parseServerNotification(method, json.RawMessage("{}"))
+		params := json.RawMessage("{}")
+		if method == "thread/search/partial" {
+			params = json.RawMessage(`{"requestId":"search","data":[]}`)
+		}
+		note, err := parseServerNotification(method, params)
 		if err != nil {
 			t.Fatalf("parseServerNotification %s: %v", method, err)
 		}

@@ -29,10 +29,10 @@ const (
 	codexRepoRootEnv             = "CODEX_REPO_ROOT"
 	codexRepoRefEnv              = "CODEX_REPO_REF"
 	opaqueInterfaceInventoryEnv  = "CODEX_PRINT_OPAQUE_INTERFACE_INVENTORY"
-	approvedUnionInventorySHA256 = "60f77fa7958aae5e9426404d2d9c0ff93dc66cf3a4b4f54eeee7dbb1c06d8826"
+	approvedUnionInventorySHA256 = "237c24e206d6a79e519e2c805781a0cd42d73212309de4cb0110dca12731d77d"
 )
 
-var approvedOpaqueInterfaceInventorySHA256 = "aa9797066f9ef641746535a494de20b16e172ee23352cb1dcd8d1bf398e4a743"
+var approvedOpaqueInterfaceInventorySHA256 = "f9d434ea723e6fd8e9ed54f7164b845be054e46adaa26627c19fb4779ee9a68c"
 
 func main() {
 	sdkRoot, err := repoRoot()
@@ -258,6 +258,7 @@ func generateProtocolTypes(schemaDir, repoRoot, codexCommit, codexVersion string
 }
 
 var requiredManualSchemaCoverage = map[string]struct{}{
+	"DynamicToolCallResponse":                 {},
 	"ThreadAttachment":                        {},
 	"ThreadAttachmentAddParams":               {},
 	"CommandExecutionRequestApprovalParams":   {},
@@ -279,6 +280,8 @@ var requiredManualSchemaCoverage = map[string]struct{}{
 	"ThreadResumeParams":                      {},
 	"ThreadResumeResponse":                    {},
 	"ThreadRevertResponse":                    {},
+	"ThreadSearchPartialNotification":         {},
+	"ThreadSearchResult":                      {},
 	"ThreadSection":                           {},
 	"ThreadSectionCreateResponse":             {},
 	"ThreadSectionListResponse":               {},
@@ -1569,6 +1572,8 @@ func methodBaseName(method string) string {
 
 func clientResponseOverrides() map[string]string {
 	return map[string]string{
+		"account/securitySetup/read":               "GetAccountSecuritySetupResponse",
+		"modelProvider/default/set":                "ConfigWriteResponse",
 		"account/gatewayOAuth/cancel":              "GatewayOAuthCancelResponse",
 		"account/gatewayOAuth/login":               "GatewayOAuthLoginResponse",
 		"account/gatewayOAuth/read":                "GatewayOAuthReadResponse",
@@ -1609,7 +1614,11 @@ func renderClientRequests(methods []rpcMethod, codexCommit string) []byte {
 
 	for _, method := range methods {
 		if strings.HasPrefix(method.ParamsType, "*") {
-			fmt.Fprintf(&b, "// %s reads without optional filters. Use %s to supply parameters.\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx, nil) }\n\n", methodName(method.Method), clientMethodName(method), methodName(method.Method), method.ResponseType, clientMethodName(method))
+			name := methodName(method.Method)
+			fmt.Fprintf(&b, "// %s calls %s without optional parameters. Use %s to supply parameters.\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx, nil) }\n\n", name, method.Method, clientMethodName(method), name, method.ResponseType, clientMethodName(method))
+			if legacy := legacyGoName(name); legacy != name {
+				fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx) }\n\n", legacy, name, name, legacy, method.ResponseType, name)
+			}
 		}
 		fmt.Fprintf(&b, "// %s calls %s on the app-server.\n", clientMethodName(method), method.Method)
 		if method.ParamsType == "" {
@@ -1779,6 +1788,22 @@ func clientMethodName(method rpcMethod) string {
 
 func manualProtocolTypes() map[string]struct{} {
 	return map[string]struct{}{
+		"ModelAccessPrograms":                              {},
+		"GatewayOAuthLoginResponse":                        {},
+		"MCPResourceReadParamsMeta":                        {},
+		"ModelProviderListParams":                          {},
+		"RealtimeVoice":                                    {},
+		"SanitizedGatewayOAuthLoginResponseJSON":           {},
+		"SanitizedMCPResourceReadParamsJSONMeta":           {},
+		"SanitizedModelProviderListParamsJSON":             {},
+		"DynamicToolCallResponse":                          {},
+		"DynamicToolCallResult":                            {},
+		"Nullable_GatewayOAuthLoginParams":                 {},
+		"Nullable_GatewayOAuthReadParams":                  {},
+		"SanitizedDynamicToolCallResponseJSON":             {},
+		"ThreadItemOutputDeferral":                         {},
+		"ThreadSearchPartialNotification":                  {},
+		"ThreadSearchResult":                               {},
 		"OtelExporter":                                     {},
 		"CodexErrorInfo":                                   {},
 		"ThreadAttachment":                                 {},
@@ -2211,9 +2236,9 @@ func sanitizeSchemaFile(path string) (string, func(), error) {
 	}
 	preserveRemovedProtocolFields(node)
 	if root, ok := node.(map[string]any); ok {
-		if kind := namedSchemaObjects(root)["CommandExecutionApprovalKind"]; kind != nil {
-			collapseStringEnumOneOf(kind)
-		}
+		types := namedSchemaObjects(root)
+		collapseStringEnumOneOf(types["CommandExecutionApprovalKind"])
+		collapseStringEnumOneOf(types["ThreadRealtimeOrder"])
 	}
 	stripSubschemas(node)
 	out, err := json.Marshal(node)

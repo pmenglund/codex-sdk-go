@@ -96,7 +96,7 @@ func TestRPCMethodGoDoc(t *testing.T) {
 			source: renderClientRequests(methods, testCodexCommit),
 			want: []string{
 				"// AccountUsageRead calls account/usage/read without optional filters.",
-				"// AccountUsageRead reads without optional filters. Use AccountUsageReadWithParams to supply parameters.",
+				"// AccountUsageRead calls account/usage/read without optional parameters. Use AccountUsageReadWithParams to supply parameters.",
 				"// McpServerElicitationRequest is the former spelling of MCPServerElicitationRequest.",
 				"// Deprecated: use MCPServerElicitationRequest.",
 			},
