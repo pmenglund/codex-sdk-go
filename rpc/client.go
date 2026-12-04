@@ -24,6 +24,9 @@ type ClientOptions struct {
 	// ServerRequestQueueCapacity bounds queued app-server requests. Zero uses
 	// the default of 64. A full queue receives JSON-RPC code -32001.
 	ServerRequestQueueCapacity int
+	// MaxDeferredServerRequests bounds requests waiting for a deferred reply.
+	// Zero uses the default of 64. Excess deferrals receive JSON-RPC code -32001.
+	MaxDeferredServerRequests int
 	// MaxMessageBytes bounds each inbound JSON-RPC payload. Zero uses
 	// DefaultMaxMessageBytes. This client-side check covers custom transports;
 	// built-in transports always retain DefaultMaxMessageBytes as a safety
@@ -36,6 +39,7 @@ const (
 	defaultWriteQueueCapacity         = 64
 	defaultServerRequestWorkers       = 4
 	defaultServerRequestQueueCapacity = 64
+	defaultMaxDeferredServerRequests  = 64
 )
 
 // ErrClientClosed identifies a client closed by its caller.
@@ -65,8 +69,12 @@ type Client struct {
 
 	handlerMu       sync.RWMutex
 	handler         ServerRequestHandler
-	requests        chan JSONRPCRequest
 	maxMessageBytes int
+
+	requests      chan *incomingServerRequest
+	incomingMu    sync.Mutex
+	incoming      map[string]*incomingServerRequest
+	deferredSlots chan struct{}
 
 	writes chan writeRequest
 
@@ -105,6 +113,9 @@ func NewClientChecked(transport Transport, options ClientOptions) (*Client, erro
 	if options.ServerRequestQueueCapacity < 0 {
 		return nil, errors.New("server request queue capacity cannot be negative")
 	}
+	if options.MaxDeferredServerRequests < 0 {
+		return nil, errors.New("max deferred server requests cannot be negative")
+	}
 	if options.MaxMessageBytes < 0 {
 		return nil, errors.New("max message bytes cannot be negative")
 	}
@@ -115,6 +126,10 @@ func NewClientChecked(transport Transport, options ClientOptions) (*Client, erro
 	queueCapacity := options.ServerRequestQueueCapacity
 	if queueCapacity == 0 {
 		queueCapacity = defaultServerRequestQueueCapacity
+	}
+	deferredCapacity := options.MaxDeferredServerRequests
+	if deferredCapacity == 0 {
+		deferredCapacity = defaultMaxDeferredServerRequests
 	}
 	maxMessageBytes := options.MaxMessageBytes
 	if maxMessageBytes == 0 {
@@ -136,7 +151,9 @@ func NewClientChecked(transport Transport, options ClientOptions) (*Client, erro
 		pending:         make(map[string]chan response),
 		subs:            make(map[int]*notificationSubscription),
 		handler:         options.RequestHandler,
-		requests:        make(chan JSONRPCRequest, queueCapacity),
+		requests:        make(chan *incomingServerRequest, queueCapacity),
+		incoming:        make(map[string]*incomingServerRequest),
+		deferredSlots:   make(chan struct{}, deferredCapacity),
 		maxMessageBytes: maxMessageBytes,
 		writes:          make(chan writeRequest, defaultWriteQueueCapacity),
 		lifecycle:       lifecycle,
@@ -342,6 +359,9 @@ func (c *Client) handleError(resp JSONRPCError) {
 }
 
 func (c *Client) handleNotification(note JSONRPCNotification) {
+	if note.Method == "serverRequest/resolved" {
+		c.resolveServerRequest(note.Params)
+	}
 	notification, err := parseServerNotification(note.Method, note.Params)
 	if err != nil {
 		c.logger.Warn("failed to decode notification", slog.String("method", note.Method), slog.Any("error", err))
@@ -390,11 +410,17 @@ func (c *Client) serverRequestWorker() {
 }
 
 func (c *Client) enqueueServerRequest(req JSONRPCRequest) {
+	request := c.trackServerRequest(req)
+	if request == nil {
+		return
+	}
 	select {
 	case <-c.done:
+		c.releaseServerRequest(request)
 		return
-	case c.requests <- req:
+	case c.requests <- request:
 	default:
+		c.releaseServerRequest(request)
 		response := JSONRPCError{
 			ID: req.ID,
 			Error: JSONRPCErrorDetail{
@@ -408,46 +434,69 @@ func (c *Client) enqueueServerRequest(req JSONRPCRequest) {
 	}
 }
 
-func (c *Client) handleServerRequest(req JSONRPCRequest) {
+func (c *Client) handleServerRequest(req *incomingServerRequest) {
+	deferred := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			c.logger.Error("server request handler panicked", slog.String("method", req.Method), slog.String("panic_type", fmt.Sprintf("%T", recovered)))
-			if err := c.replyError(c.requestContext(), req.ID, ServerRequestInternalErrorCode, "server request handler panicked", nil); err != nil {
-				c.finish(err)
-			}
+		if !deferred {
+			c.releaseServerRequest(req)
 		}
 	}()
+	defer c.recoverServerRequestPanic(req)
 
+	if req.ctx.Err() != nil {
+		return
+	}
 	handler := c.currentHandler()
 	if handler == nil {
-		if err := c.replyError(c.requestContext(), req.ID, ServerRequestMethodNotFoundCode, "no handler configured", nil); err != nil {
-			c.finish(err)
-		}
+		c.replyServerRequestError(req, ServerRequestMethodNotFoundCode, "no handler configured")
 		return
 	}
 
-	result, err := dispatchServerRequest(c.requestContext(), handler, req)
+	result, err := dispatchServerRequest(c.requestContext(), handler, req.JSONRPCRequest)
+	var resolution *deferredServerResponse
+	if errors.As(err, &resolution) {
+		deferred = c.startDeferredServerResponse(req, resolution)
+		return
+	}
+	c.replyServerRequest(req, result, err)
+}
+
+func (c *Client) replyServerRequest(req *incomingServerRequest, result any, handlerErr error) {
+	if req.ctx.Err() != nil {
+		return
+	}
+	if handlerErr != nil {
+		code, message := classifyServerRequestError(handlerErr)
+		c.logger.Warn("server request failed", slog.String("method", req.Method), slog.String("error_type", fmt.Sprintf("%T", handlerErr)), slog.Int64("response_code", code))
+		c.replyServerRequestError(req, code, message)
+		return
+	}
+	data, err := json.Marshal(result)
+	if !c.claimServerReply(req) {
+		return
+	}
+	if err == nil {
+		err = c.send(c.requestContext(), JSONRPCResponse{ID: req.ID, Result: data})
+	}
 	if err != nil {
-		code, message := classifyServerRequestError(err)
-		c.logger.Warn("server request failed", slog.String("method", req.Method), slog.String("error_type", fmt.Sprintf("%T", err)), slog.Int64("response_code", code))
-		if replyErr := c.replyError(c.requestContext(), req.ID, code, message, nil); replyErr != nil {
-			c.finish(replyErr)
-		}
-		return
-	}
-
-	if err := c.replyResult(c.requestContext(), req.ID, result); err != nil {
 		c.finish(err)
 	}
 }
 
-func (c *Client) replyResult(ctx context.Context, id RequestID, result any) error {
-	data, err := json.Marshal(result)
-	if err != nil {
-		return err
+func (c *Client) replyServerRequestError(req *incomingServerRequest, code int64, message string) {
+	if !c.claimServerReply(req) {
+		return
 	}
-	resp := JSONRPCResponse{ID: id, Result: data}
-	return c.send(ctx, resp)
+	if err := c.replyError(c.requestContext(), req.ID, code, message, nil); err != nil {
+		c.finish(err)
+	}
+}
+
+func (c *Client) recoverServerRequestPanic(req *incomingServerRequest) {
+	if recovered := recover(); recovered != nil {
+		c.logger.Error("server request handler panicked", slog.String("method", req.Method), slog.String("panic_type", fmt.Sprintf("%T", recovered)))
+		c.replyServerRequestError(req, ServerRequestInternalErrorCode, "server request handler panicked")
+	}
 }
 
 func (c *Client) replyError(ctx context.Context, id RequestID, code int64, message string, data json.RawMessage) error {
@@ -584,6 +633,10 @@ func (c *Client) finish(err error) {
 			c.cancel()
 		}
 		close(c.done)
+		c.incomingMu.Lock()
+		clear(c.incoming)
+		c.incomingMu.Unlock()
+
 		c.pendingMu.Lock()
 		for _, ch := range c.pending {
 			ch <- response{err: err}

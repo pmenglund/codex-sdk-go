@@ -77,6 +77,8 @@
 // Options.RequestHandler and ServerRequestCallbacks. Unset callbacks report
 // rpc.ErrServerRequestUnsupported. Options.ApprovalHandler and the broad
 // rpc.ServerRequestHandler remain deprecated compatibility surfaces.
+// Callbacks that wait for a decision can return rpc.DeferServerResponse with
+// a resolver function to free the request worker while the decision is pending.
 //
 // The protocol package uses canonical Go initialisms and concrete lifecycle
 // response types. Prefer MCP... and OAuth... declarations and the typed thread

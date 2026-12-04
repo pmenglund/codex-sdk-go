@@ -18,7 +18,7 @@ const (
 	ServerRequestInternalErrorCode int64 = -32603
 	// ServerRequestHandlerErrorCode is used when an application handler fails.
 	ServerRequestHandlerErrorCode int64 = -32000
-	// ServerRequestBusyCode is used when the bounded handler queue is full.
+	// ServerRequestBusyCode is used when the handler queue or deferred limit is full.
 	ServerRequestBusyCode int64 = -32001
 )
 

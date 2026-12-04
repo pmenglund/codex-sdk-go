@@ -26,7 +26,7 @@ It provides a high-level `codex` client API, streaming turn execution, approval 
 ## Core Components
 
 - `codex` package: High-level SDK facade (client/thread/turn APIs, options, approvals integration).
-- `rpc` package: JSON-RPC client/server plumbing with serialized context-bounded writes, bounded server-request workers, and request/notification handling.
+- `rpc` package: JSON-RPC client/server plumbing with serialized context-bounded writes, bounded server-request workers, and a separate limit for deferred replies. Deferred work is canceled when the connection closes or the app-server resolves the request.
 - `protocol` package: Generated wire-level types shared by SDK and app-server protocol. Canonical Go initialisms are generated centrally; raw-preserving wrappers retain unresolved union data.
 
 ## Architecture Rules

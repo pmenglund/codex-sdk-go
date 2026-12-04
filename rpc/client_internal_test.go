@@ -44,9 +44,6 @@ func TestClientInternals(t *testing.T) {
 		t.Fatalf("expected error response, got %q", transport.last)
 	}
 
-	if err := client.replyResult(context.Background(), NewIntRequestID(3), map[string]any{"bad": func() {}}); err == nil {
-		t.Fatalf("expected replyResult error")
-	}
 	if err := client.send(context.Background(), map[string]any{"bad": func() {}}); err == nil {
 		t.Fatalf("expected send error")
 	}
@@ -70,6 +67,7 @@ func TestHandleServerRequestErrors(t *testing.T) {
 		transport: transport,
 		logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 		pending:   make(map[string]chan response),
+		incoming:  make(map[string]*incomingServerRequest),
 		subs:      make(map[int]*notificationSubscription),
 		writes:    make(chan writeRequest, 2),
 		done:      make(chan struct{}),
@@ -78,13 +76,13 @@ func TestHandleServerRequestErrors(t *testing.T) {
 	defer close(client.done)
 
 	req := JSONRPCRequest{ID: NewIntRequestID(1), Method: "applyPatchApproval"}
-	client.handleServerRequest(req)
+	client.handleServerRequest(client.trackServerRequest(req))
 	if !strings.Contains(transport.last, "\"error\"") {
 		t.Fatalf("expected error response without handler")
 	}
 
 	client.handler = &errorHandler{}
-	client.handleServerRequest(req)
+	client.handleServerRequest(client.trackServerRequest(req))
 	if !strings.Contains(transport.last, "\"error\"") {
 		t.Fatalf("expected error response for handler error")
 	}
