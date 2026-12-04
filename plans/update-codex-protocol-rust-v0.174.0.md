@@ -19,7 +19,8 @@ Follow `WORKFLOW.md`. [COLIN-231](https://linear.app/bothnia/issue/COLIN-231/upd
 - [x] (2026-12-04 09:50 PST) Passed the full updater, production-schema checks, both native Go toolchains, vulnerability scans, and five credential-free official CLI integration groups with the race detector.
 - [x] (2026-12-04 09:57 PST) Addressed QA and architecture findings. Added callback replay tests, rejection tests for malformed search IDs, and required production-schema coverage for the manual response and notification types. Security review found no actionable issue.
 - [x] (2026-12-04 10:01 PST) Repeated deterministic generation and the complete local gate, native Go 1.27.4 checks, production-schema coverage, and the credential-free integration groups after the review fixes.
-- [ ] Stage the reviewed paths and publish the candidate PR.
+- [x] (2026-12-04 10:02 PST) Staged and published the reviewed candidate as [PR #31](https://github.com/pmenglund/codex-sdk-go/pull/31). The required GitHub checks passed on the first head. Codecov patch coverage failed.
+- [x] (2026-12-04 10:04 PST) Added package-level tests for the protocol codecs and the generated OAuth comment. The local CI-style coverage profile estimates 98.3% changed-line coverage, up from 69.2%, with no production changes.
 - [ ] Pass protected PR checks, merge, and verify automatic publication and the exact annotated tag target. Close COLIN-231.
 
 ## Surprises & Discoveries
@@ -81,6 +82,8 @@ Base commit `b06e130be3d7950ac21e7b712d3be3c3009cf406`. The [official release](h
 QA identified callback integration coverage and request-ID validation gaps. The full dispatch replay now checks valid and invalid replies. Partial search accepts string and signed 64-bit integer IDs and retains the original JSON. Architecture review found that the schema check only scans `manual_types.go`. The handwritten dynamic result declaration now lives there with required coverage, while its codec remains in `dynamic_tool_result.go`. The isolated official CLI also answered the new account security and provider list reads.
 
 `updater-reviewed.log` records the successful local gate on the final candidate, including two identical generations and a clean govulncheck result. The reviewed generator and package manifest matched after regeneration.
+
+The first Codecov patch result exposed a coverage attribution gap. RPC integration tests exercise the protocol codecs, but CI's per-package coverage profile does not attribute those calls to the protocol package. Protocol-package fixtures now cover the decoder directly, and the generator test covers the legacy optional-parameter branch.
 
 ## Interfaces and Dependencies
 

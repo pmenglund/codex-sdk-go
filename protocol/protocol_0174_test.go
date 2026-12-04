@@ -31,12 +31,15 @@ func TestDynamicToolCallResponseWireForms(t *testing.T) {
 
 func TestDynamicToolCallResponseRejectsInvalidResult(t *testing.T) {
 	for _, payload := range []string{
+		`[]`,
 		`{"contentItems":[]}`,
 		`{"contentItems":[],"success":null}`,
 		`{"contentItems":null,"success":false}`,
+		`{"contentItems":{},"success":false}`,
 		`{"structuredContent":null,"contentItems":[],"success":true}`,
 		`{"errorMessage":"failed","success":true}`,
 		`{"errorMessage":null,"success":false}`,
+		`{"errorMessage":42,"success":false}`,
 		`{"success":false}`,
 	} {
 		var response DynamicToolCallResponse
@@ -128,5 +131,48 @@ func TestProtocol0174LegacyRealtimeVoice(t *testing.T) {
 	data, err := json.Marshal(voice)
 	if err != nil || string(data) != `"alloy"` {
 		t.Fatalf("legacy voice = %s, %v", data, err)
+	}
+}
+
+func TestProtocol0174DecodePartialSearchPage(t *testing.T) {
+	for _, id := range []string{`"search"`, "9223372036854775807"} {
+		var page ThreadSearchPartialNotification
+		payload := `{"data":[],"requestId":` + id + `}`
+		if err := json.Unmarshal([]byte(payload), &page); err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal(page)
+		if err != nil || string(data) != payload {
+			t.Errorf("partial page = %s, %v; want %s", data, err, payload)
+		}
+	}
+	for _, payload := range []string{
+		`[]`,
+		`{"data":[],"requestId":9223372036854775808}`,
+		`{"data":[],"requestId":null}`,
+		`{"data":null,"requestId":"search"}`,
+	} {
+		var page ThreadSearchPartialNotification
+		if json.Unmarshal([]byte(payload), &page) == nil {
+			t.Errorf("accepted malformed partial page %s", payload)
+		}
+	}
+}
+
+func TestProtocol0174DecodeGatewayDevicePrompt(t *testing.T) {
+	response := GatewayOAuthLoginResponse{"prompt": map[string]any{
+		"loginId": "login", "verificationUrl": "https://example.test/device", "userCode": "TEST-CODE",
+	}}
+	prompt, err := response.DevicePrompt()
+	if err != nil || prompt == nil || prompt.LoginID != "login" || prompt.UserCode != "TEST-CODE" {
+		t.Fatalf("device prompt = %#v, %v", prompt, err)
+	}
+	if prompt, err := (GatewayOAuthLoginResponse{}).DevicePrompt(); err != nil || prompt != nil {
+		t.Fatalf("empty device prompt = %#v, %v", prompt, err)
+	}
+	for _, value := range []any{42, make(chan int)} {
+		if _, err := (GatewayOAuthLoginResponse{"prompt": value}).DevicePrompt(); err == nil {
+			t.Errorf("accepted prompt of type %T", value)
+		}
 	}
 }
