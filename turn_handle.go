@@ -2,7 +2,6 @@ package codex
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -71,10 +70,10 @@ func (t *Thread) StartTurn(ctx context.Context, inputs []Input, opts *TurnOption
 		client:   t.client,
 		threadID: t.id,
 		logger:   logger,
-		stream:   &TurnStream{iter: iter, threadID: t.id},
+		stream:   &TurnStream{iter: iter},
 	}
-	if response != nil && response.Turn.ID != "" {
-		handle.setTurnID(response.Turn.ID)
+	if response != nil {
+		handle.turnID = response.Turn.ID
 	}
 	return handle, nil
 }
@@ -119,12 +118,19 @@ func (h *TurnHandle) next(ctx context.Context, mode turnConsumptionMode) (rpc.No
 		return rpc.Notification{}, ErrTurnConsumptionMode
 	}
 	defer h.consumeMu.Unlock()
-	note, err := h.stream.Next(ctx)
-	if err != nil {
-		return note, err
+	for {
+		note, err := h.stream.Next(ctx)
+		if err != nil {
+			return note, err
+		}
+		threadID, turnID := notificationTurnIDs(note)
+		if threadID != "" && threadID != h.threadID {
+			continue
+		}
+		if h.matchesTurnID(turnID) {
+			return note, nil
+		}
 	}
-	h.updateFromNotification(note)
-	return note, nil
 }
 
 // Run waits for this turn to complete and returns its aggregated result. It
@@ -139,7 +145,7 @@ func (h *TurnHandle) Run(ctx context.Context) (*TurnResult, error) {
 	}
 	defer h.Close()
 
-	result := &TurnResult{}
+	result := &TurnResult{TurnID: h.ID()}
 	for {
 		note, err := h.next(ctx, turnConsumptionRun)
 		if err != nil {
@@ -148,29 +154,21 @@ func (h *TurnHandle) Run(ctx context.Context) (*TurnResult, error) {
 			}
 			return nil, err
 		}
+		if result.TurnID == "" {
+			result.TurnID = h.ID()
+		}
 		result.Notifications = append(result.Notifications, note)
 		updateTurnResult(result, note)
 
-		if note.Method == "turn/completed" {
+		switch note.Method {
+		case "turn/completed", "turn/failed", "error":
 			if turnErr := turnErrorFromNotification(note, result); turnErr != nil {
 				resolveLogger(h.logger).Error("codex turn failed", "thread_id", h.threadID, "turn_id", result.TurnID, "error", turnErr)
 				return result, turnErr
 			}
-			resolveLogger(h.logger).Info("codex turn completed", "thread_id", h.threadID, "turn_id", result.TurnID)
-			return result, nil
-		}
-		if note.Method == "turn/failed" {
-			turnErr := turnErrorFromNotification(note, result)
-			if turnErr == nil {
-				turnErr = &TurnError{Result: result, Method: note.Method, Raw: append(json.RawMessage(nil), note.Raw...)}
-			}
-			resolveLogger(h.logger).Error("codex turn failed", "thread_id", h.threadID, "turn_id", result.TurnID, "error", turnErr)
-			return result, turnErr
-		}
-		if note.Method == "error" {
-			if turnErr := turnErrorFromNotification(note, result); turnErr != nil {
-				resolveLogger(h.logger).Error("codex turn failed", "thread_id", h.threadID, "turn_id", result.TurnID, "error", turnErr)
-				return result, turnErr
+			if note.Method == "turn/completed" {
+				resolveLogger(h.logger).Info("codex turn completed", "thread_id", h.threadID, "turn_id", result.TurnID)
+				return result, nil
 			}
 		}
 	}
@@ -308,27 +306,16 @@ func (h *TurnHandle) currentTurnID() string {
 	return h.turnID
 }
 
-func (h *TurnHandle) setTurnID(turnID string) {
+func (h *TurnHandle) matchesTurnID(turnID string) bool {
 	if turnID == "" {
-		return
+		return true
 	}
 	h.mu.Lock()
-	h.turnID = turnID
-	h.mu.Unlock()
-}
-
-func (h *TurnHandle) updateFromNotification(note rpc.Notification) {
-	payload, err := parseTurnNotification(note)
-	if err != nil {
-		return
+	defer h.mu.Unlock()
+	if h.turnID == "" {
+		h.turnID = turnID
 	}
-	if payload.Turn != nil && payload.Turn.ID != "" {
-		h.setTurnID(payload.Turn.ID)
-		return
-	}
-	if payload.TurnID != "" {
-		h.setTurnID(payload.TurnID)
-	}
+	return h.turnID == turnID
 }
 
 func buildTurnSteerParams(threadID, turnID string, inputs []Input) (protocol.TurnSteerParams, error) {

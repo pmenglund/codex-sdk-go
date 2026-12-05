@@ -42,8 +42,8 @@ func (t *Thread) RunInputs(ctx context.Context, inputs []Input, opts *TurnOption
 }
 
 // RunStreamed sends structured inputs and returns a streaming iterator.
-// The iterator includes thread-scoped events and any notifications that omit
-// threadId (for example account/session updates).
+// The iterator includes events for this thread and turn, along with global
+// notifications such as account updates.
 func (t *Thread) RunStreamed(ctx context.Context, inputs []Input, opts *TurnOptions) (*TurnStream, error) {
 	if err := t.ensureReady(); err != nil {
 		return nil, err

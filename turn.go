@@ -87,17 +87,14 @@ func (e *TurnError) Error() string {
 func (e *TurnError) Is(target error) bool { return target == ErrTurnFailed }
 
 // TurnStream iterates notifications for a running turn.
-// Notifications that omit threadId are still emitted to avoid dropping
-// global events sent during the turn.
+// Global notifications are also emitted.
 type TurnStream struct {
-	iter     *rpc.NotificationIterator
-	threadID string
-	next     func(context.Context) (rpc.Notification, error)
-	close    func()
+	iter  *rpc.NotificationIterator
+	next  func(context.Context) (rpc.Notification, error)
+	close func()
 }
 
 // Next returns the next notification for this turn.
-// Notifications without threadId are treated as belonging to the active stream.
 func (s *TurnStream) Next(ctx context.Context) (rpc.Notification, error) {
 	if s == nil {
 		return rpc.Notification{}, errors.New("turn stream is not initialized")
@@ -109,18 +106,7 @@ func (s *TurnStream) Next(ctx context.Context) (rpc.Notification, error) {
 		return rpc.Notification{}, errors.New("turn stream is not initialized")
 	}
 
-	for {
-		note, err := s.iter.Next(ctx)
-		if err != nil {
-			return note, err
-		}
-		if s.threadID == "" {
-			return note, nil
-		}
-		if matchesThreadID(note, s.threadID) {
-			return note, nil
-		}
-	}
+	return s.iter.Next(ctx)
 }
 
 // Close stops the iterator.
@@ -158,9 +144,6 @@ func updateTurnResult(result *TurnResult, note rpc.Notification) {
 	}
 
 	if note.Method == "turn/started" || note.Method == "turn/completed" || note.Method == "turn/failed" {
-		if payload.Turn != nil && payload.Turn.ID != "" {
-			result.TurnID = payload.Turn.ID
-		}
 		if payload.Turn != nil && payload.Turn.Status != "" {
 			result.Status = string(payload.Turn.Status)
 		}
@@ -194,53 +177,76 @@ func notificationError(note rpc.Notification) error {
 
 func turnErrorFromNotification(note rpc.Notification, result *TurnResult) error {
 	payload, err := parseTurnNotification(note)
-	if err != nil {
-		if note.Method == "error" || note.Method == "turn/failed" {
-			return &TurnError{Result: result, Method: note.Method, Raw: append(json.RawMessage(nil), note.Raw...)}
-		}
-		return nil
-	}
 	willRetry := payload.WillRetry != nil && *payload.WillRetry
-	if note.Method == "error" && willRetry {
+	switch note.Method {
+	case "turn/completed":
+		if err == nil && payload.Turn != nil && payload.Turn.Status != "" && payload.Turn.Status != protocol.TurnStatusFailed {
+			return nil
+		}
+	case "error":
+		if err == nil && willRetry {
+			return nil
+		}
+	case "turn/failed":
+	default:
 		return nil
 	}
-	failed := note.Method == "error" || note.Method == "turn/failed" ||
-		(note.Method == "turn/completed" && payload.Turn != nil && payload.Turn.Status == protocol.TurnStatusFailed)
-	if !failed {
-		return nil
+	turnErr := &TurnError{Result: result, Method: note.Method, Raw: append(json.RawMessage(nil), note.Raw...)}
+	if err != nil {
+		return turnErr
 	}
-	detail := payload.Error
-	if detail == nil && payload.Turn != nil {
-		detail = payload.Turn.Error
+	turnErr.WillRetry = willRetry
+	turnErr.Detail = payload.Error
+	if turnErr.Detail == nil && payload.Turn != nil {
+		turnErr.Detail = payload.Turn.Error
 	}
-	return &TurnError{
-		Result:    result,
-		Method:    note.Method,
-		Detail:    detail,
-		WillRetry: willRetry,
-		Raw:       append(json.RawMessage(nil), note.Raw...),
-	}
+	return turnErr
 }
 
-func matchesThreadID(note rpc.Notification, threadID string) bool {
-	// Some notifications omit threadId; treat those as matching to avoid dropping global events.
-	payload, err := parseTurnNotification(note)
-	if err != nil || payload.ThreadID == "" {
-		return true
+func notificationTurnIDs(note rpc.Notification) (threadID, turnID string) {
+	if len(note.Raw) == 0 {
+		payload, _ := parseTurnNotification(note)
+		if payload.Turn != nil && payload.Turn.ID != "" {
+			return payload.ThreadID, payload.Turn.ID
+		}
+		return payload.ThreadID, payload.TurnID
 	}
-	return payload.ThreadID == threadID
+	var ids struct {
+		ThreadID string `json:"threadId"`
+		TurnID   string `json:"turnId"`
+		Turn     struct {
+			ID string `json:"id"`
+		} `json:"turn"`
+	}
+	// A type error in one field can leave the other identifiers intact.
+	// Read only the identifiers so a malformed item or turn cannot hide its scope.
+	_ = note.UnmarshalParams(&ids)
+	if ids.Turn.ID != "" {
+		return ids.ThreadID, ids.Turn.ID
+	}
+	return ids.ThreadID, ids.TurnID
 }
 
 func extractTextFromItemRaw(raw json.RawMessage) (string, bool) {
 	if len(raw) == 0 {
 		return "", false
 	}
-	var direct struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
+	decode := func(raw json.RawMessage) (string, bool) {
+		var item struct {
+			Type  string  `json:"type"`
+			Text  string  `json:"text"`
+			Phase *string `json:"phase"`
+		}
+		if err := json.Unmarshal(raw, &item); err != nil || item.Type != "agentMessage" || item.Text == "" {
+			return "", false
+		}
+		if item.Phase == nil || *item.Phase == "final_answer" {
+			return item.Text, true
+		}
+		return "", false
 	}
-	if err := json.Unmarshal(raw, &direct); err == nil && direct.Type == "agentMessage" && direct.Text != "" {
-		return direct.Text, true
+	if text, ok := decode(raw); ok {
+		return text, true
 	}
 
 	var wrapper map[string]json.RawMessage
@@ -248,13 +254,7 @@ func extractTextFromItemRaw(raw json.RawMessage) (string, bool) {
 		return "", false
 	}
 	for _, inner := range wrapper {
-		var nested struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(inner, &nested); err == nil && nested.Type == "agentMessage" && nested.Text != "" {
-			return nested.Text, true
-		}
+		return decode(inner)
 	}
 	return "", false
 }

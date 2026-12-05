@@ -264,7 +264,7 @@ func TestCloseNilClient(t *testing.T) {
 	}
 }
 
-func runTranscript(info protocol.ClientInfo, prompt, finalResponse string) []rpc.TranscriptEntry {
+func turnStartTranscript(info protocol.ClientInfo, prompt, turnID string) []rpc.TranscriptEntry {
 	return []rpc.TranscriptEntry{
 		writeLine(rpc.JSONRPCRequest{
 			ID:     rpc.NewIntRequestID(1),
@@ -292,8 +292,13 @@ func runTranscript(info protocol.ClientInfo, prompt, finalResponse string) []rpc
 		}),
 		readLine(rpc.JSONRPCResponse{
 			ID:     rpc.NewIntRequestID(3),
-			Result: mustRaw(map[string]any{"turn": turnPayload("turn_1", "inProgress")}),
+			Result: mustRaw(map[string]any{"turn": turnPayload(turnID, "inProgress")}),
 		}),
+	}
+}
+
+func runTranscript(info protocol.ClientInfo, prompt, finalResponse string) []rpc.TranscriptEntry {
+	return append(turnStartTranscript(info, prompt, "turn_1"),
 		readLine(rpc.JSONRPCNotification{
 			Method: "turn/started",
 			Params: mustRaw(map[string]any{"threadId": "thr_123", "turn": turnPayload("turn_1", "inProgress")}),
@@ -306,7 +311,7 @@ func runTranscript(info protocol.ClientInfo, prompt, finalResponse string) []rpc
 			Method: "turn/completed",
 			Params: mustRaw(map[string]any{"threadId": "thr_123", "turn": turnPayload("turn_1", "completed")}),
 		}),
-	}
+	)
 }
 
 func runFailedTranscript(info protocol.ClientInfo, prompt, failureMessage string) []rpc.TranscriptEntry {
