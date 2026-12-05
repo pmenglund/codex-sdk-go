@@ -88,7 +88,22 @@ func TestRealCodexMockProviderDoesNotInheritCredentials(t *testing.T) {
 	}
 }
 
+const mockResponseCreated = "data: " + `{"type":"response.created","response":{"id":"resp-sdk-e2e"}}` + "\n\n"
+
 func newArchiveTestClient(t *testing.T, recorder *test.RequestRecorder) (*codex.Codex, context.Context, *test.LockedBuffer, *atomic.Int64) {
+	t.Helper()
+	return newMockProviderTestClient(t, recorder, func(w http.ResponseWriter, _ *http.Request) {
+		// Match the deterministic Responses fixture used by upstream rust-v0.153.4.
+		_, err := fmt.Fprint(w, mockResponseCreated+
+			"data: "+`{"type":"response.output_item.done","item":{"type":"message","role":"assistant","id":"msg-sdk-e2e","content":[{"type":"output_text","text":"Done"}]}}`+"\n\n"+
+			"data: "+`{"type":"response.completed","response":{"id":"resp-sdk-e2e","usage":{"input_tokens":0,"input_tokens_details":null,"output_tokens":0,"output_tokens_details":null,"total_tokens":0}}}`+"\n\n")
+		if err != nil {
+			t.Errorf("write local model response: %v", err)
+		}
+	})
+}
+
+func newMockProviderTestClient(t *testing.T, recorder *test.RequestRecorder, respond http.HandlerFunc) (*codex.Codex, context.Context, *test.LockedBuffer, *atomic.Int64) {
 	t.Helper()
 	secrets := []string{os.Getenv("OPENAI_API_KEY"), os.Getenv("CODEX_E2E_LOGIN_PARAMS_JSON")}
 	t.Setenv("OPENAI_API_KEY", "")
@@ -115,13 +130,7 @@ func newArchiveTestClient(t *testing.T, recorder *test.RequestRecorder) (*codex.
 		}
 		requests.Add(1)
 		w.Header().Set("Content-Type", "text/event-stream")
-		// Match the deterministic Responses fixture used by upstream rust-v0.153.4.
-		_, err := fmt.Fprint(w, "data: "+`{"type":"response.created","response":{"id":"resp-sdk-e2e"}}`+"\n\n"+
-			"data: "+`{"type":"response.output_item.done","item":{"type":"message","role":"assistant","id":"msg-sdk-e2e","content":[{"type":"output_text","text":"Done"}]}}`+"\n\n"+
-			"data: "+`{"type":"response.completed","response":{"id":"resp-sdk-e2e","usage":{"input_tokens":0,"input_tokens_details":null,"output_tokens":0,"output_tokens_details":null,"total_tokens":0}}}`+"\n\n")
-		if err != nil {
-			t.Errorf("write local model response: %v", err)
-		}
+		respond(w, r)
 	}))
 	t.Cleanup(server.Close)
 	client, ctx, stderr := test.NewRealClient(t, test.RealClientOptions{

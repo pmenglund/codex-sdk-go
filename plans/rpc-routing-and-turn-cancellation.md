@@ -14,9 +14,9 @@ Concurrent RPC callers should receive their own results even when responses arri
 
 - [x] (2026-12-05 19:57Z) Reviewed the existing RPC channel transport, replay transcript, and local Responses provider.
 - [x] (2026-12-05 20:00Z) Added the concurrent reply-routing test and passed 50 focused race-detector runs.
-- [ ] Strengthen the cancellation replay and test closing a manual stream.
-- [ ] Observe the interrupted turn with a real app-server and local provider.
-- [ ] Run the local quality checks and verify pull request CI.
+- [x] (2026-12-05 20:02Z) Verified the exact rejected interrupt in replay and checked that closing a manual stream sends no interrupt.
+- [x] (2026-12-05 20:02Z) Observed the matching interrupted turn in three race-detector runs against the pinned Codex 0.174.0 CLI.
+- [x] (2026-12-05 20:02Z) Passed the full local unit, race, and quality checks.
 
 ## Surprises & Discoveries
 
@@ -30,7 +30,7 @@ The existing replay transport can close with unused transcript entries. A follow
 
 ## Outcomes & Retrospective
 
-Concurrent reply routing behaves as expected under the new regression. Cancellation verification is pending.
+The RPC test checks both replies against the recorded request IDs and proves the client can still make calls. The unit replay consumes the rejected interrupt and confirms the original context error. A separate replay verifies that closing a manual stream still permits the next write. With the local provider holding the stream open, the real app-server reports the matching turn as interrupted. GitHub records hosted checks on the pull request.
 
 ## Context and Orientation
 
@@ -60,8 +60,10 @@ The following check passed 50 repetitions.
 
     go test -race -count=50 ./rpc -run '^TestConcurrentCallsReceiveOutOfOrderReplies$'
 
+The two focused turn replays passed 30 race-detector repetitions. Temporary Go overlays showed the cancellation replay fails if the interrupt is skipped and the reply-routing test fails if an RPC error is routed to the wrong ID. The full unit and race suites, linters, vulnerability scan, and installer fixtures passed. The tagged cancellation, provider isolation, and mock-provider archive tests all passed three race-detector runs with the verified CLI.
+
 ## Interfaces and Dependencies
 
 Use the existing client APIs, the Go standard library, and the repository's existing real-client test fixture.
 
-Plan revision. Recorded the reply-routing regression and its focused result before changing the cancellation tests.
+Plan revisions. Recorded the reply-routing regression before changing the cancellation tests. Added the replay, isolated app-server, and temporary overlay results after validation.
