@@ -122,6 +122,11 @@ Choose exactly one consumption style per handle: `Run`, repeated `Next` calls,
 or the stream returned by `Stream`. Mixing styles or consuming concurrently
 returns `codex.ErrTurnConsumptionMode` immediately.
 
+The handle stays bound to the turn ID returned by `turn/start`. It skips
+notifications labeled with a different thread or turn ID and still exposes
+global events. If the start reply has no turn ID, the handle learns it from
+the first matching event that carries one.
+
 If a turn fails, `Run` returns both the partial result and a `*codex.TurnError`.
 Use `errors.Is(err, codex.ErrTurnFailed)` to classify the failure and
 `errors.As` to inspect its structured details, retry metadata, and raw payload:
@@ -136,9 +141,14 @@ if errors.Is(err, codex.ErrTurnFailed) {
 }
 ```
 
-`FinalResponse` is populated only by completed `agentMessage` items. Plan,
-reasoning, and commentary items remain available in `Items` but are never
-reported as the final assistant answer.
+A completion with an undecodable, omitted, or null turn, or a turn without a
+status, returns a `*codex.TurnError` with the raw notification and the partial
+result.
+
+`FinalResponse` uses completed `agentMessage` items with phase `final_answer`
+and legacy messages with a missing or null phase. `Items` retains the raw
+commentary and `partial_answer` items. A turn with only those phases leaves
+`FinalResponse` empty.
 
 Canceling or expiring the context passed to `Run`, `RunInputs`, or
 `TurnHandle.Run` best-effort interrupts the remote turn before returning the
