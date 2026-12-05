@@ -938,26 +938,20 @@ func TestInputHelpers(t *testing.T) {
 	}
 }
 
-func TestMatchThreadID(t *testing.T) {
+func TestNotificationTurnIDs(t *testing.T) {
 	note := rpc.Notification{Raw: MustJSON(map[string]any{"threadId": "thr_1"})}
-	if !matchesThreadID(note, "thr_1") {
-		t.Fatalf("expected matching thread id")
-	}
-	if matchesThreadID(note, "thr_2") {
-		t.Fatalf("expected non-matching thread id")
+	if threadID, turnID := notificationTurnIDs(note); threadID != "thr_1" || turnID != "" {
+		t.Fatalf("raw IDs = %q, %q", threadID, turnID)
 	}
 
 	typed := rpc.Notification{Params: protocol.ThreadGoalUpdatedNotification{ThreadID: "thr_3"}}
-	if !matchesThreadID(typed, "thr_3") {
-		t.Fatalf("expected typed goal notification to match thread id")
-	}
-	if matchesThreadID(typed, "thr_4") {
-		t.Fatalf("expected typed goal notification not to match another thread id")
+	if threadID, turnID := notificationTurnIDs(typed); threadID != "thr_3" || turnID != "" {
+		t.Fatalf("typed IDs = %q, %q", threadID, turnID)
 	}
 
 	empty := rpc.Notification{Raw: MustJSON(map[string]any{})}
-	if !matchesThreadID(empty, "thr_1") {
-		t.Fatalf("expected match when thread id missing")
+	if threadID, turnID := notificationTurnIDs(empty); threadID != "" || turnID != "" {
+		t.Fatalf("global IDs = %q, %q", threadID, turnID)
 	}
 }
 

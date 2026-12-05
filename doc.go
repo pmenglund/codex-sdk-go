@@ -71,7 +71,8 @@
 // A TurnHandle has one notification consumer. Choose Run, repeated Next calls,
 // or Stream; mixing styles returns ErrTurnConsumptionMode. Failed turns return
 // both their partial TurnResult and a *TurnError that matches ErrTurnFailed.
-// FinalResponse is derived only from completed agentMessage items.
+// FinalResponse is derived from completed agentMessage items with a final
+// answer phase or a missing phase from a legacy provider.
 //
 // App-server requests should normally be configured with
 // Options.RequestHandler and ServerRequestCallbacks. Unset callbacks report

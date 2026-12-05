@@ -102,7 +102,7 @@ func TestTurnHandleRejectsUnknownTurnIDAndInvalidInputs(t *testing.T) {
 	if _, err := handle.Steer(context.Background(), []Input{TextInput("hi")}); err == nil {
 		t.Fatalf("expected missing turn id error")
 	}
-	handle.setTurnID("turn_1")
+	handle.turnID = "turn_1"
 	if _, err := handle.Steer(context.Background(), []Input{ImageInput("")}); err == nil {
 		t.Fatalf("expected invalid input error")
 	}
@@ -120,7 +120,7 @@ func TestTurnHandleContextDeadline(t *testing.T) {
 		handle := &TurnHandle{
 			client:   client,
 			threadID: "thr_123",
-			stream:   &TurnStream{iter: client.SubscribeNotifications(0), threadID: "thr_123"},
+			stream:   &TurnStream{iter: client.SubscribeNotifications(0)},
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
@@ -139,7 +139,7 @@ func TestTurnHandleRejectsMixedConsumptionModes(t *testing.T) {
 		return &TurnHandle{
 			client:   client,
 			threadID: "thr_123",
-			stream:   &TurnStream{iter: client.SubscribeNotifications(1), threadID: "thr_123"},
+			stream:   &TurnStream{iter: client.SubscribeNotifications(1)},
 		}, func() { _ = client.Close() }
 	}
 
@@ -335,7 +335,7 @@ func TestTurnHandleRunCancellationWithoutTurnIDPreservesContextError(t *testing.
 	handle := &TurnHandle{
 		client:   client,
 		threadID: "thr_123",
-		stream:   &TurnStream{iter: client.SubscribeNotifications(0), threadID: "thr_123"},
+		stream:   &TurnStream{iter: client.SubscribeNotifications(0)},
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -354,7 +354,7 @@ func TestTurnHandleCancellationCleanupIsBoundedWhenTransportWriteBlocks(t *testi
 			client:   client,
 			threadID: "thr_123",
 			turnID:   "turn_1",
-			stream:   &TurnStream{iter: client.SubscribeNotifications(1), threadID: "thr_123"},
+			stream:   &TurnStream{iter: client.SubscribeNotifications(1)},
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -383,7 +383,7 @@ func TestTurnHandleNotificationOverflowInterruptsRemoteTurn(t *testing.T) {
 			client:   client,
 			threadID: "thr_123",
 			turnID:   "turn_1",
-			stream:   &TurnStream{iter: client.SubscribeNotifications(1), threadID: "thr_123"},
+			stream:   &TurnStream{iter: client.SubscribeNotifications(1)},
 		}
 		note := mustJSON(rpc.JSONRPCNotification{Method: "turn/started", Params: mustRaw(map[string]any{
 			"threadId": "thr_123",
