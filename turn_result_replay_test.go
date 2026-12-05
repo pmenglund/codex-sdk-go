@@ -16,11 +16,20 @@ const replayThreadID = "thr_123"
 
 func startTurnReplay(t *testing.T, turnID string, entries ...rpc.TranscriptEntry) (context.Context, *TurnHandle) {
 	t.Helper()
+	return startTurnReplayWithEarlyEvents(t, turnID, nil, entries...)
+}
+
+func startTurnReplayWithEarlyEvents(t *testing.T, turnID string, early []rpc.TranscriptEntry, entries ...rpc.TranscriptEntry) (context.Context, *TurnHandle) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	t.Cleanup(cancel)
 	info := protocol.ClientInfo{Name: "turn-result-test", Version: "test"}
+	start := turnStartTranscript(info, "hello", turnID)
+	startResponse := start[len(start)-1]
+	transcript := append(start[:len(start)-1], early...)
+	transcript = append(transcript, startResponse)
 	client, err := New(ctx, Options{
-		Transport:  rpc.NewReplayTransport(append(turnStartTranscript(info, "hello", turnID), entries...)),
+		Transport:  rpc.NewReplayTransport(append(transcript, entries...)),
 		ClientInfo: info,
 	})
 	if err != nil {
@@ -37,6 +46,93 @@ func startTurnReplay(t *testing.T, turnID string, entries ...rpc.TranscriptEntry
 	}
 	t.Cleanup(handle.Close)
 	return ctx, handle
+}
+
+func TestTurnHandleBuffersOnlyItsThreadAndGlobalEvents(t *testing.T) {
+	for _, test := range []struct{ name, threadID, turnID string }{
+		{"different thread", "another-thread", "another-turn"},
+		{"matching thread", replayThreadID, "active"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				const capacity = 64
+				delta := readLine(rpc.JSONRPCNotification{
+					Method: "item/agentMessage/delta",
+					Params: mustRaw(map[string]string{
+						"threadId": test.threadID, "turnId": test.turnID, "itemId": "item", "delta": "text",
+					}),
+				})
+				early := make([]rpc.TranscriptEntry, capacity+1)
+				for i := range early {
+					early[i] = delta
+				}
+				followup := writeLine(rpc.JSONRPCNotification{Method: "test/afterTurn"})
+				if test.threadID == replayThreadID {
+					ctx, handle := startTurnReplayWithEarlyEvents(t, "active", early,
+						writeLine(rpc.JSONRPCRequest{
+							ID: rpc.NewIntRequestID(4), Method: "turn/interrupt",
+							Params: mustRaw(protocol.TurnInterruptParams{ThreadID: replayThreadID, TurnID: "active"}),
+						}),
+						readLine(rpc.JSONRPCResponse{ID: rpc.NewIntRequestID(4), Result: json.RawMessage(`{}`)}),
+						followup,
+					)
+					_, err := handle.Run(ctx)
+					var overflow *rpc.NotificationOverflowError
+					if !errors.As(err, &overflow) || overflow.Capacity != capacity {
+						t.Fatalf("Run error = %v, want overflow with capacity %d", err, capacity)
+					}
+					if err := handle.client.Notify(ctx, "test/afterTurn", nil); err != nil {
+						t.Fatalf("expected the matching interrupt before the follow-up write: %v", err)
+					}
+					return
+				}
+
+				early = append(early,
+					readTurnItem("active", `{"type":"agentMessage","id":"early","text":"early answer"}`),
+					readLine(rpc.JSONRPCNotification{
+						Method: "mcpServer/oauthLogin/completed",
+						Params: json.RawMessage(`{"threadId":"another-thread","name":"other-server","success":false,"error":"login failed"}`),
+					}),
+					readLine(rpc.JSONRPCNotification{
+						Method: "mcpServer/oauthLogin/completed",
+						Params: json.RawMessage(`{"threadId":"thr_123","name":"active-server","success":false,"error":"login failed"}`),
+					}),
+				)
+				ctx, handle := startTurnReplayWithEarlyEvents(t, "active", early,
+					readLine(rpc.JSONRPCNotification{
+						Method: "turn/completed",
+						Params: json.RawMessage(`{"threadId":"another-thread","turn":{"id":"another-turn","items":42}}`),
+					}),
+					readLine(rpc.JSONRPCNotification{Method: "account/updated"}),
+					readTurnEvent("turn/completed", "active", "completed"),
+					followup,
+				)
+				result, err := handle.Run(ctx)
+				if err != nil {
+					t.Fatalf("another thread's traffic affected the active turn: %v", err)
+				}
+				if result.TurnID != "active" || result.FinalResponse != "early answer" || len(result.Items) != 1 {
+					t.Fatalf("lost the early active item: %#v", result)
+				}
+				wantMethods := []string{"item/completed", "mcpServer/oauthLogin/completed", "account/updated", "turn/completed"}
+				if len(result.Notifications) != len(wantMethods) {
+					t.Fatalf("received %d notifications, want %d", len(result.Notifications), len(wantMethods))
+				}
+				for i, method := range wantMethods {
+					if got := result.Notifications[i].Method; got != method {
+						t.Errorf("notification %d = %q, want %q", i, got, method)
+					}
+				}
+				login, ok := result.Notifications[1].Params.(protocol.MCPServerOAuthLoginCompletedNotification)
+				if !ok || login.Name != "active-server" || login.Error == nil || *login.Error != "login failed" {
+					t.Fatalf("expected active thread's typed login failure, got %#v", result.Notifications[1])
+				}
+				if err := handle.client.Notify(ctx, "test/afterTurn", nil); err != nil {
+					t.Fatalf("unexpected write before the follow-up: %v", err)
+				}
+			})
+		})
+	}
 }
 
 func readTurnEvent(method, turnID, status string) rpc.TranscriptEntry {
@@ -77,7 +173,9 @@ func TestTurnHandleRunIgnoresStaleSameThreadEvents(t *testing.T) {
 						Method: "error", Params: json.RawMessage(`{"threadId":"thr_123","turnId":"previous","willRetry":false,"error":{"message":"previous error"}}`),
 					})
 				}
-				ctx, handle := startTurnReplay(t, "active",
+				ctx, handle := startTurnReplayWithEarlyEvents(t, "active", []rpc.TranscriptEntry{
+					readTurnEvent("turn/completed", "previous", "completed"),
+				},
 					readTurnItem("active", activeItem),
 					readTurnUsage("active", 17),
 					readTurnItem("previous", `{"type":"agentMessage","id":"stale","text":"stale answer"}`),
@@ -152,10 +250,12 @@ func TestTurnHandleControlsKeepStartedID(t *testing.T) {
 	}
 }
 
-func TestTurnHandleLearnsIDFromMatchingEvent(t *testing.T) {
+func TestTurnHandleLearnsIDFromMatchingStart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, handle := startTurnReplay(t, "",
 			readLine(rpc.JSONRPCNotification{Method: "turn/started", Params: json.RawMessage(`{"threadId":"elsewhere","turn":{"id":"other","status":"inProgress"}}`)}),
+			readTurnItem("previous", `{"type":"agentMessage","id":"old","text":"stale"}`),
+			readTurnEvent("turn/completed", "previous", "completed"),
 			readLine(rpc.JSONRPCNotification{Method: "account/updated"}),
 			readTurnEvent("turn/started", "active", "inProgress"),
 			readTurnItem("previous", `{"type":"agentMessage","id":"old","text":"stale"}`),

@@ -263,7 +263,18 @@ func (c *Client) Notify(ctx context.Context, method string, params any) error {
 // the default capacity of 64. If a consumer falls behind, only that iterator
 // is closed and Next returns a NotificationOverflowError.
 func (c *Client) SubscribeNotifications(buffer int) *NotificationIterator {
-	sub := newNotificationSubscription(buffer)
+	return c.subscribeNotifications("", buffer)
+}
+
+// SubscribeThreadNotifications creates an iterator for one thread and global
+// notifications. An empty threadID subscribes to all notifications. Buffer and
+// overflow behavior match SubscribeNotifications.
+func (c *Client) SubscribeThreadNotifications(threadID string, buffer int) *NotificationIterator {
+	return c.subscribeNotifications(threadID, buffer)
+}
+
+func (c *Client) subscribeNotifications(threadID string, buffer int) *NotificationIterator {
+	sub := newNotificationSubscription(threadID, buffer)
 
 	c.subsMu.Lock()
 	id := -1
@@ -373,12 +384,21 @@ func (c *Client) handleNotification(note JSONRPCNotification) {
 	}
 	c.subsMu.Lock()
 	subs := make([]subscriptionEntry, 0, len(c.subs))
+	hasThreadFilters := false
 	for id, sub := range c.subs {
 		subs = append(subs, subscriptionEntry{id: id, sub: sub})
+		hasThreadFilters = hasThreadFilters || sub.threadID != ""
 	}
 	c.subsMu.Unlock()
 
+	threadID, validScope := "", true
+	if hasThreadFilters {
+		threadID, validScope = notificationThreadID(note.Params)
+	}
 	for _, entry := range subs {
+		if entry.sub.threadID != "" && (!validScope || (threadID != "" && entry.sub.threadID != threadID)) {
+			continue
+		}
 		if entry.sub.publish(notification) {
 			continue
 		}
@@ -693,9 +713,10 @@ type notificationSubscription struct {
 	closed   bool
 	err      error
 	capacity int
+	threadID string
 }
 
-func newNotificationSubscription(buffer int) *notificationSubscription {
+func newNotificationSubscription(threadID string, buffer int) *notificationSubscription {
 	if buffer <= 0 {
 		buffer = 64
 	}
@@ -703,6 +724,7 @@ func newNotificationSubscription(buffer int) *notificationSubscription {
 		out:      make(chan Notification, buffer),
 		done:     make(chan struct{}),
 		capacity: buffer,
+		threadID: threadID,
 	}
 }
 

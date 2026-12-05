@@ -50,7 +50,7 @@ func (t *Thread) StartTurn(ctx context.Context, inputs []Input, opts *TurnOption
 	}
 
 	logger := resolveLogger(t.logger)
-	iter := t.client.SubscribeNotifications(0)
+	iter := t.client.SubscribeThreadNotifications(t.id, 0)
 	params, err := buildTurnParams(t.id, inputs, opts)
 	if err != nil {
 		logger.Error("codex turn start failed", "thread_id", t.id, "error", err)
@@ -127,7 +127,7 @@ func (h *TurnHandle) next(ctx context.Context, mode turnConsumptionMode) (rpc.No
 		if threadID != "" && threadID != h.threadID {
 			continue
 		}
-		if h.matchesTurnID(turnID) {
+		if h.acceptsTurnID(turnID, note.Method == "turn/started" && threadID == h.threadID) {
 			return note, nil
 		}
 	}
@@ -306,13 +306,13 @@ func (h *TurnHandle) currentTurnID() string {
 	return h.turnID
 }
 
-func (h *TurnHandle) matchesTurnID(turnID string) bool {
+func (h *TurnHandle) acceptsTurnID(turnID string, matchingStart bool) bool {
 	if turnID == "" {
 		return true
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.turnID == "" {
+	if h.turnID == "" && matchingStart {
 		h.turnID = turnID
 	}
 	return h.turnID == turnID
