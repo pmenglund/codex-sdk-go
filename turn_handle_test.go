@@ -293,40 +293,41 @@ func TestTurnHandleStreamUpdatesStateAndRejectsConcurrentConsumers(t *testing.T)
 }
 
 func TestTurnHandleRunCancellationInterruptsAndPreservesContextError(t *testing.T) {
-	info := protocol.ClientInfo{Name: "codex-go-test", Version: "test"}
-	client, err := New(context.Background(), Options{
-		Transport: rpc.NewReplayTransport([]rpc.TranscriptEntry{
-			writeLine(rpc.JSONRPCRequest{ID: rpc.NewIntRequestID(1), Method: "initialize", Params: mustRaw(protocol.InitializeParams{ClientInfo: info})}),
-			readLine(rpc.JSONRPCResponse{ID: rpc.NewIntRequestID(1), Result: mustRaw(map[string]any{})}),
-			writeLine(rpc.JSONRPCNotification{Method: "initialized"}),
-			writeLine(rpc.JSONRPCRequest{ID: rpc.NewIntRequestID(2), Method: "thread/start", Params: mustRaw(map[string]any{})}),
-			readLine(rpc.JSONRPCResponse{ID: rpc.NewIntRequestID(2), Result: mustRaw(map[string]any{"thread": map[string]any{"id": "thr_123"}})}),
-			writeLine(rpc.JSONRPCRequest{ID: rpc.NewIntRequestID(3), Method: "turn/start", Params: mustRaw(turnStartParams("hello"))}),
-			readLine(rpc.JSONRPCResponse{ID: rpc.NewIntRequestID(3), Result: mustRaw(map[string]any{"turn": turnPayload("turn_1", "inProgress")})}),
-			writeLine(rpc.JSONRPCRequest{ID: rpc.NewIntRequestID(4), Method: "turn/interrupt", Params: mustRaw(map[string]any{"threadId": "thr_123", "turnId": "turn_1"})}),
+	synctest.Test(t, func(t *testing.T) {
+		ctx, handle := startTurnReplay(t, "turn_1",
+			writeLine(rpc.JSONRPCRequest{ID: rpc.NewIntRequestID(4), Method: "turn/interrupt", Params: mustRaw(protocol.TurnInterruptParams{
+				ThreadID: replayThreadID, TurnID: "turn_1",
+			})}),
 			readLine(rpc.JSONRPCError{ID: rpc.NewIntRequestID(4), Error: rpc.JSONRPCErrorDetail{Code: -32000, Message: "interrupt failed"}}),
-		}),
-		ClientInfo: info,
+			writeLine(rpc.JSONRPCNotification{Method: "test/afterInterrupt"}),
+		)
+		runCtx, cancel := context.WithCancel(ctx)
+		cancel()
+		if _, err := handle.Run(runCtx); err != context.Canceled {
+			t.Fatalf("expected exact context.Canceled, got %v", err)
+		}
+		// Advancing to the next write proves the matching interrupt and its error were consumed.
+		if err := handle.client.Notify(ctx, "test/afterInterrupt", nil); err != nil {
+			t.Fatalf("expected the rejected interrupt before the next write: %v", err)
+		}
 	})
-	if err != nil {
-		t.Fatalf("new client error: %v", err)
-	}
-	defer client.Close()
-	thread, err := client.StartThread(context.Background(), ThreadStartOptions{})
-	if err != nil {
-		t.Fatalf("start thread error: %v", err)
-	}
+}
 
-	handle, err := thread.StartTurn(context.Background(), []Input{TextInput("hello")}, nil)
-	if err != nil {
-		t.Fatalf("start turn error: %v", err)
-	}
-	runCtx, cancel := context.WithCancel(context.Background())
-	cancel()
-	_, err = handle.Run(runCtx)
-	if err != context.Canceled {
-		t.Fatalf("expected exact context.Canceled, got %v", err)
-	}
+func TestTurnStreamCloseDoesNotInterrupt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, handle := startTurnReplay(t, "turn_1",
+			writeLine(rpc.JSONRPCNotification{Method: "test/afterStreamClose"}),
+		)
+		stream, err := handle.Stream()
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream.Close()
+		synctest.Wait()
+		if err := handle.client.Notify(ctx, "test/afterStreamClose", nil); err != nil {
+			t.Fatalf("expected the follow-up write immediately after closing the stream: %v", err)
+		}
+	})
 }
 
 func TestTurnHandleRunCancellationWithoutTurnIDPreservesContextError(t *testing.T) {

@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -220,6 +221,93 @@ func TestReaderIgnoresMalformedAndLateResponses(t *testing.T) {
 		requireCallResult(t, done, nil)
 		if !result.OK {
 			t.Fatal("valid response was not delivered")
+		}
+		requireNoPendingCalls(t, client)
+	})
+}
+
+func TestConcurrentCallsReceiveOutOfOrderReplies(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := newChannelTransport()
+		client := NewClient(tr, ClientOptions{})
+		defer client.Close()
+		type testCall struct {
+			done  chan error
+			value string
+		}
+		startCall := func(ctx context.Context, method string) *testCall {
+			call := &testCall{done: make(chan error, 1)}
+			go func() { call.done <- client.Call(ctx, method, nil, &call.value) }()
+			return call
+		}
+		decodeRequest := func(line string) JSONRPCRequest {
+			t.Helper()
+			var request JSONRPCRequest
+			if err := json.Unmarshal([]byte(line), &request); err != nil {
+				t.Fatalf("decode request %q: %v", line, err)
+			}
+			return request
+		}
+
+		canceledCtx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		calls := map[string]*testCall{
+			"lookup":   startCall(context.Background(), "lookup"),
+			"status":   startCall(context.Background(), "status"),
+			"canceled": startCall(canceledCtx, "canceled"),
+		}
+		var canceledID RequestID
+		var live []JSONRPCRequest
+		for _, line := range tr.waitForWrites(t, 3) {
+			request := decodeRequest(line)
+			if request.Method == "canceled" {
+				canceledID = request.ID
+			} else {
+				live = append(live, request)
+			}
+		}
+		if canceledID.IsZero() || len(live) != 2 {
+			t.Fatalf("expected one cancelable request and two live ones, got %v and %v", canceledID, live)
+		}
+		cancel()
+		requireCallResult(t, calls["canceled"].done, context.Canceled)
+		tr.pushReadLine(mustJSON(JSONRPCResponse{ID: canceledID, Result: mustRaw("late")}))
+		tr.waitForReads(t, 1)
+		for _, request := range live {
+			select {
+			case err := <-calls[request.Method].done:
+				t.Fatalf("late response completed %s: %v", request.Method, err)
+			default:
+			}
+		}
+
+		first, second := live[0], live[1]
+		detail := JSONRPCErrorDetail{Code: -32000, Message: "failed " + second.Method}
+		tr.pushReadLine(mustJSON(JSONRPCError{ID: second.ID, Error: detail}))
+		tr.waitForReads(t, 1)
+		select {
+		case err := <-calls[second.Method].done:
+			var responseErr *ResponseError
+			if !errors.As(err, &responseErr) || responseErr.ID.Key() != second.ID.Key() ||
+				responseErr.Detail.Code != detail.Code || responseErr.Detail.Message != detail.Message {
+				t.Fatalf("%s error = %v, want RPC error %v for ID %v", second.Method, err, detail, second.ID)
+			}
+		default:
+			t.Fatalf("%s did not receive its RPC error", second.Method)
+		}
+		tr.pushReadLine(mustJSON(JSONRPCResponse{ID: first.ID, Result: mustRaw("reply to " + first.Method)}))
+		requireCallResult(t, calls[first.Method].done, nil)
+		if got := calls[first.Method].value; got != "reply to "+first.Method {
+			t.Fatalf("%s result = %q", first.Method, got)
+		}
+		requireNoPendingCalls(t, client)
+
+		followup := startCall(context.Background(), "followup")
+		request := decodeRequest(tr.waitForWrites(t, 4)[3])
+		tr.pushReadLine(mustJSON(JSONRPCResponse{ID: request.ID, Result: mustRaw("healthy")}))
+		requireCallResult(t, followup.done, nil)
+		if followup.value != "healthy" {
+			t.Fatalf("follow-up result = %q, want healthy", followup.value)
 		}
 		requireNoPendingCalls(t, client)
 	})
