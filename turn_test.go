@@ -159,6 +159,7 @@ func TestTurnHandleTerminalErrorRetainsAccumulatedResult(t *testing.T) {
 	handle := &TurnHandle{
 		client:   client,
 		threadID: "thr_1",
+		turnID:   "turn_1",
 		stream: &TurnStream{next: func(context.Context) (rpc.Notification, error) {
 			note := notes[index]
 			index++

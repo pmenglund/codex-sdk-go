@@ -183,6 +183,7 @@ func TestTurnHandleRunRejectsConcurrentConsumers(t *testing.T) {
 	handle := &TurnHandle{
 		client:   client,
 		threadID: "thr_123",
+		turnID:   "turn_1",
 		stream: &TurnStream{next: func(context.Context) (rpc.Notification, error) {
 			close(entered)
 			<-release

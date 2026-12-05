@@ -125,7 +125,8 @@ returns `codex.ErrTurnConsumptionMode` immediately.
 The handle stays bound to the turn ID returned by `turn/start`. It skips
 notifications labeled with a different thread or turn ID and still exposes
 global events. If the start reply has no turn ID, the handle learns it from
-the first matching event that carries one.
+a `turn/started` event for its thread. Until then, it skips events carrying a
+turn ID.
 
 If a turn fails, `Run` returns both the partial result and a `*codex.TurnError`.
 Use `errors.Is(err, codex.ErrTurnFailed)` to classify the failure and
@@ -160,6 +161,11 @@ Low-level `rpc.Client.SubscribeNotifications` buffers at most the requested numb
 of pending notifications (64 by default). If a consumer falls behind, only that
 iterator closes and `Next` returns an `rpc.NotificationOverflowError`; JSON-RPC
 responses and other subscribers continue normally.
+
+Turn handles queue events for their own thread and global notifications.
+Low-level callers can use `rpc.Client.SubscribeThreadNotifications` for the
+same thread filter. A burst of events admitted to the queue can still overflow
+it.
 
 ```go
 note, err := iterator.Next(ctx)

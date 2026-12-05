@@ -94,6 +94,51 @@ func TestNotificationDelivery(t *testing.T) {
 	}
 }
 
+func TestThreadNotificationSubscriptionFiltersBeforeEnqueue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		transport := newChannelTransport()
+		client := NewClient(transport, ClientOptions{})
+		defer client.Close()
+		events := []struct {
+			method string
+			params string
+			scoped bool
+		}{
+			{"other/delta", `{"threadId":"other"}`, false},
+			{"other/status", `{"threadId":"other"}`, false},
+			{"invalid/scope", `{"threadId":42}`, false},
+			{"other/item", `{"threadId":"other"}`, false},
+			{"scoped/item", `{"threadId":"current"}`, true},
+			{"global/update", `{"threadId":null}`, true},
+			{"global/positional", `["value"]`, true},
+		}
+		all := client.SubscribeNotifications(len(events))
+		defer all.Close()
+		scoped := client.SubscribeThreadNotifications("current", 3)
+		defer scoped.Close()
+		for _, event := range events {
+			transport.pushReadLine(mustJSON(JSONRPCNotification{
+				Method: event.method, Params: json.RawMessage(event.params),
+			}))
+		}
+		transport.waitForReads(t, len(events))
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		for _, event := range events {
+			note, err := all.Next(ctx)
+			if err != nil || note.Method != event.method || string(note.Raw) != event.params {
+				t.Fatalf("unfiltered notification = %s %s, %v; want %s %s", note.Method, note.Raw, err, event.method, event.params)
+			}
+			if event.scoped {
+				note, err := scoped.Next(ctx)
+				if err != nil || note.Method != event.method {
+					t.Fatalf("thread notification = %s, %v; want %s", note.Method, err, event.method)
+				}
+			}
+		}
+	})
+}
+
 func TestNotificationOverflowIsBoundedAndIsolated(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		transport := newChannelTransport()
