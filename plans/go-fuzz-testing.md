@@ -18,6 +18,7 @@ Contributors can check that arbitrary inputs preserve JSON-RPC classification an
 - [x] (2026-12-06 00:37Z) Added the nightly and manual workflow, validated with actionlint, and documented artifact replay.
 - [x] (2026-12-06 00:46Z) Added turn notification, pagination cursor, and schema union targets after the follow-up request.
 - [x] (2026-12-06 00:51Z) Completed extended fuzzing and validation of all six targets.
+- [x] (2026-12-06 02:33Z) Completed an additional 30-minute fuzz run for each of the six targets before merging PR #38.
 
 ## Surprises & Discoveries
 
@@ -34,7 +35,7 @@ Contributors can check that arbitrary inputs preserve JSON-RPC classification an
 
 ## Outcomes & Retrospective
 
-The first three targets cover message classification and signed request IDs, newline framing and byte limits, and command approval variants, user input variants, and nested tool argument numbers. The maximum-limit framing panic was fixed and its minimal input is permanent corpus data. The user then requested coverage for turn notifications, pagination cursors, and schema unions in the same PR. The expanded unit, race, vet, Staticcheck, govulncheck, and actionlint checks passed. All six fuzz runs passed, including five-minute runs of the original three targets and pagination.
+The first three targets cover message classification and signed request IDs, newline framing and byte limits, and command approval variants, user input variants, and nested tool argument numbers. The maximum-limit framing panic was fixed and its minimal input is permanent corpus data. The user then requested coverage for turn notifications, pagination cursors, and schema unions in the same PR. The expanded unit, race, vet, Staticcheck, govulncheck, and actionlint checks passed. All six targets also passed 30 minutes of fuzzing on PR #38's tested code with no further confirmed regressions.
 
 ## Context and Orientation
 
@@ -70,6 +71,8 @@ Each target uses synthetic in-process inputs. A checked-in regression can be rep
 ## Artifacts and Notes
 
 `FuzzParseMessage` ran 936,869 executions in 60 seconds, followed by 5,037,380 executions in five minutes. `FuzzReadLineLimited` ran 597,852 executions in 61 seconds, followed by 719,682 in five minutes. `FuzzProtocolDecode` ran 393,852 executions in 61 seconds, followed by 4,476,912 in five minutes. The framing run paused at some points while generating inputs, but it completed successfully. `FuzzTurnNotification` ran 1,541,979 executions in 60 seconds, `FuzzSchemaUnion` ran 744,038 executions in 60 seconds, and `FuzzThreadItemsListPagination` ran 5,929,069 executions in five minutes. All six targets passed. During test development, fuzzing exposed test oracle assumptions about JSON field casing, rejected text, and valid empty property names. Those assumptions were corrected, and no additional production regression was confirmed.
+
+The later 30-minute runs also passed. They exercised 22,438,019 inputs for `FuzzParseMessage`, 22,585,444 for `FuzzReadLineLimited`, 32,541,056 for `FuzzProtocolDecode`, 22,508,890 for `FuzzTurnNotification`, 27,269,108 for `FuzzThreadItemsListPagination`, and 10,239,511 for `FuzzSchemaUnion`. No new failing input was saved.
 
 ## Interfaces and Dependencies
 
