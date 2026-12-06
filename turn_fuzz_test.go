@@ -14,6 +14,8 @@ func FuzzTurnNotification(f *testing.F) {
 		`{"threadId":"thr_1","turnId":"turn_1","item":{"type":"future"}}`,
 		`{"threadId":"thr_1","turnId":"turn_1","turn":{"id":3}}`,
 		`{"threadId":42,"turnId":"turn_1"}`,
+		`{"threadId":3,"threadId":"thr_1","turnId":"turn_1"}`,
+		`{"threadId":"thr_1","threadId":null,"turnId":"turn_1"}`,
 		`{}`,
 		`{"threadId":`,
 	} {
@@ -25,6 +27,8 @@ func FuzzTurnNotification(f *testing.F) {
 		`{"type":"agentMessage","text":"draft","phase":"analysis"}`,
 		`{"type":"plan","text":"not final"}`,
 		`{"agentMessage":{"type":"agentMessage","text":"inner"},"other":{}}`,
+		`{"type":3,"type":"agentMessage","text":"hello"}`,
+		`{"type":"agentMessage","type":null,"text":"hello"}`,
 		`null`,
 		`{`,
 	} {
@@ -33,28 +37,24 @@ func FuzzTurnNotification(f *testing.F) {
 	f.Fuzz(func(t *testing.T, mode uint8, data []byte) {
 		if mode%2 == 0 {
 			gotThread, gotTurn := notificationTurnIDs(rpc.Notification{Raw: data})
+			// Typed fields retain encoding/json's duplicate-key and null behavior.
 			var fields struct {
-				ThreadID json.RawMessage `json:"threadId"`
-				TurnID   json.RawMessage `json:"turnId"`
-				Turn     json.RawMessage `json:"turn"`
+				ThreadID string `json:"threadId"`
+				TurnID   string `json:"turnId"`
+				Turn     struct {
+					ID string `json:"id"`
+				} `json:"turn"`
 			}
-			if json.Unmarshal(data, &fields) != nil {
+			if !json.Valid(data) {
 				return
 			}
-			var wantThread, wantTurn, nestedTurn string
-			_ = json.Unmarshal(fields.ThreadID, &wantThread)
-			_ = json.Unmarshal(fields.TurnID, &wantTurn)
-			var turn struct {
-				ID json.RawMessage `json:"id"`
+			_ = json.Unmarshal(data, &fields)
+			wantTurn := fields.TurnID
+			if fields.Turn.ID != "" {
+				wantTurn = fields.Turn.ID
 			}
-			if json.Unmarshal(fields.Turn, &turn) == nil {
-				_ = json.Unmarshal(turn.ID, &nestedTurn)
-			}
-			if nestedTurn != "" {
-				wantTurn = nestedTurn
-			}
-			if gotThread != wantThread || gotTurn != wantTurn {
-				t.Fatalf("notification IDs = (%q, %q), want (%q, %q)", gotThread, gotTurn, wantThread, wantTurn)
+			if gotThread != fields.ThreadID || gotTurn != wantTurn {
+				t.Fatalf("notification IDs = (%q, %q), want (%q, %q)", gotThread, gotTurn, fields.ThreadID, wantTurn)
 			}
 			return
 		}
@@ -84,28 +84,16 @@ func fuzzFinalItemText(data []byte) (string, bool) {
 }
 
 func fuzzFinalItemFields(data []byte) (string, bool) {
-	var fields struct {
-		Kind  json.RawMessage `json:"type"`
-		Text  json.RawMessage `json:"text"`
-		Phase json.RawMessage `json:"phase"`
+	var item struct {
+		Kind  string  `json:"type"`
+		Text  string  `json:"text"`
+		Phase *string `json:"phase"`
 	}
-	if json.Unmarshal(data, &fields) != nil {
+	if json.Unmarshal(data, &item) != nil || item.Kind != "agentMessage" || item.Text == "" {
 		return "", false
 	}
-	var kind, text, phase string
-	if json.Unmarshal(fields.Kind, &kind) != nil || kind != "agentMessage" {
+	if item.Phase != nil && *item.Phase != "final_answer" {
 		return "", false
 	}
-	if json.Unmarshal(fields.Text, &text) != nil || text == "" {
-		return "", false
-	}
-	if fields.Phase != nil && string(fields.Phase) != "null" {
-		if json.Unmarshal(fields.Phase, &phase) != nil {
-			return "", false
-		}
-		if phase != "final_answer" {
-			return "", false
-		}
-	}
-	return text, true
+	return item.Text, true
 }

@@ -24,6 +24,8 @@ Contributors can check that arbitrary inputs preserve JSON-RPC classification an
 
 `ReadLineLimited` panicked on a valid maximum integer byte limit because calculating `maxBytes+1` overflowed. The minimal reproducer is `rpc/testdata/fuzz/FuzzReadLineLimited/max-int-limit`. Running that corpus entry before the fix produced `runtime error: makeslice: cap out of range`. The framing implementation now checks the payload length without adding to the limit.
 
+PR review found that the turn-notification fuzz oracle decoded only the final duplicate JSON field. The production helper uses typed decoding, which retains earlier type errors and handles null differently. The oracle now uses typed decoding for those fields and seeds both duplicate-field cases from the review.
+
 ## Decision Log
 
 - Compare JSON-RPC IDs to an independent exact-number decoder. The test uses the SDK's existing treatment of missing and null IDs, as well as its classification of messages containing a recognized method or reply.
@@ -32,6 +34,7 @@ Contributors can check that arbitrary inputs preserve JSON-RPC classification an
 - Use a matrix job per target so one failure cannot cancel the other fuzzers. Keep the failure log and Go's saved corpus for that target in an artifact.
 - Choose 03:17 UTC for the nightly schedule. GitHub's manual workflow dispatch uses the same matrix jobs.
 - Expand the same matrix to six jobs for the turn notification, pagination cursor, and schema union targets requested while the extended runs were in progress.
+- Keep the turn-notification oracle's JSON field types aligned with `encoding/json`'s duplicate-field and null behavior so these valid test inputs do not create false fuzz failures.
 
 ## Outcomes & Retrospective
 
