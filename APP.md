@@ -37,7 +37,7 @@ It provides a high-level `codex` client API, streaming turn execution, approval 
 - Generated files in `protocol/` and `rpc/` must be checked in.
 - Keep manual protocol declarations in `protocol/manual_types.go` listed in the generator's reviewed manual-type set. Do not hand-edit generated declarations.
 - Prefer `ServerRequestCallbacks` in the root package or embedding `rpc.UnimplementedServerRequestHandler`; broad generated handler interfaces are compatibility surfaces only.
-- A `TurnHandle` has exactly one notification consumer (`Run`, `Next`, or `Stream`).
+- A `TurnHandle` has exactly one notification consumer (`Run`, `RunSummary`, `Next`, or `Stream`).
 - Keep examples in `examples/` aligned with `README.md` and `doc.go`.
 
 ## Local Development

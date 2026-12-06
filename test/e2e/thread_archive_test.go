@@ -299,3 +299,18 @@ func assertArchiveListing(t *testing.T, ctx context.Context, client *codex.Codex
 		}
 	}
 }
+
+func TestRealCodexRunSummaryWithMockProvider(t *testing.T) {
+	client, ctx, stderr, requests := newArchiveTestClient(t, nil)
+	thread := test.StartThread(t, client, ctx, stderr, t.TempDir())
+	result, err := thread.RunSummary(ctx, "Reply with Done.", nil)
+	if err != nil {
+		t.Fatalf("RunSummary: %v\nstderr:\n%s", err, stderr.String())
+	}
+	if result.TurnID == "" || result.Status != "completed" || result.FinalResponse != "Done" || requests.Load() != 1 {
+		t.Fatalf("turn %q, status %q, answer %q, requests %d", result.TurnID, result.Status, result.FinalResponse, requests.Load())
+	}
+	if result.Items != nil || result.Notifications != nil {
+		t.Fatalf("summary retained %d items and %d notifications", len(result.Items), len(result.Notifications))
+	}
+}

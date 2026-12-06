@@ -43,6 +43,50 @@ func TestThreadRunWithReplay(t *testing.T) {
 	}
 }
 
+func TestThreadRunSummaryWithReplay(t *testing.T) {
+	info := protocol.ClientInfo{Name: "summary-test", Version: "test"}
+	rejected := turnStartTranscript(info, "hello", "turn_1")
+	rejected[len(rejected)-1] = readLine(rpc.JSONRPCError{
+		ID:    rpc.NewIntRequestID(3),
+		Error: rpc.JSONRPCErrorDetail{Code: -32602, Message: "invalid prompt"},
+	})
+	for _, tc := range []struct {
+		name          string
+		entries       []rpc.TranscriptEntry
+		startRejected bool
+	}{
+		{"completed", runTranscript(info, "hello", "final"), false},
+		{"start rejected", rejected, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			client, err := New(ctx, Options{Transport: rpc.NewReplayTransport(tc.entries), ClientInfo: info})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.Close()
+			thread, err := client.StartThread(ctx, ThreadStartOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := thread.RunSummary(ctx, "hello", nil)
+			if tc.startRejected {
+				var rpcErr *rpc.ResponseError
+				if result != nil || !errors.As(err, &rpcErr) || rpcErr.Detail.Code != -32602 || rpcErr.Detail.Message != "invalid prompt" {
+					t.Fatalf("RunSummary = %#v, %v; want nil and invalid params error", result, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.TurnID != "turn_1" || result.Status != "completed" || result.FinalResponse != "final" || result.Notifications != nil || result.Items != nil {
+				t.Fatalf("unexpected summary: %#v", result)
+			}
+		})
+	}
+}
+
 func TestThreadRunFailsOnTurnFailedNotification(t *testing.T) {
 	ctx := context.Background()
 	info := protocol.ClientInfo{
@@ -188,7 +232,7 @@ func TestTurnResultUsesOnlyAgentMessageAsFinalResponse(t *testing.T) {
 		{"type": "reasoning", "id": "reasoning_1", "text": "internal text"},
 	} {
 		raw := mustRaw(map[string]any{"threadId": "thr_1", "turnId": "turn_1", "completedAtMs": 1, "item": item})
-		updateTurnResult(result, rpc.Notification{Method: "item/completed", Raw: raw})
+		updateTurnResult(result, rpc.Notification{Method: "item/completed", Raw: raw}, true)
 	}
 	if result.FinalResponse != "final answer" {
 		t.Fatalf("unexpected final response: %q", result.FinalResponse)

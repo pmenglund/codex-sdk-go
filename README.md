@@ -112,9 +112,16 @@ if err != nil {
 fmt.Println(result.FinalResponse)
 ```
 
-`TurnHandle` owns its notification subscription. Call `Close` if you stop before `Run` returns.
+For long turns where you only need the answer and metadata, call
+`thread.RunSummary(ctx, prompt, opts)` or `handle.RunSummary(ctx)`. Both return
+a `*codex.TurnResult` with the turn ID, status, timestamps, token usage, final
+response and any error message. Its `Notifications` and `Items` slices are nil.
+Use `StartTurn` followed by `RunSummary` for structured inputs.
 
-Choose exactly one consumption style per handle: `Run`, repeated `Next` calls,
+`TurnHandle` owns its notification subscription. Both blocking methods close it
+on return. Call `Close` if you stop consuming a turn yourself.
+
+Choose exactly one consumption style per handle: `Run`, `RunSummary`, repeated `Next` calls,
 or the stream returned by `Stream`. Mixing styles or consuming concurrently
 returns `codex.ErrTurnConsumptionMode` immediately.
 
@@ -124,7 +131,9 @@ global events. If the start reply has no turn ID, the handle learns it from
 a `turn/started` event for its thread. Until then, it skips events carrying a
 turn ID.
 
-If a turn fails, `Run` returns both the partial result and a `*codex.TurnError`.
+If a turn fails, both blocking methods return the partial result and a
+`*codex.TurnError`. Its `Result` points to the returned result and its `Raw`
+field retains the terminal error payload even in summary mode.
 Use `errors.Is(err, codex.ErrTurnFailed)` to classify the failure and
 `errors.As` to inspect its structured details, retry metadata, and raw payload:
 
@@ -148,7 +157,7 @@ commentary and `partial_answer` items. A turn with only those phases leaves
 `FinalResponse` empty.
 
 Canceling or expiring the context passed to `Run`, `RunInputs`, or
-`TurnHandle.Run` best-effort interrupts the remote turn before returning the
+`RunSummary` best-effort interrupts the remote turn before returning the
 original context error. Cleanup is bounded to two seconds. To detach without
 interrupting remote work, use `RunStreamed` (or `StartTurn` plus manual `Next`)
 and close only the local stream or handle.
@@ -652,13 +661,14 @@ exclusions when reporting or comparing coverage figures.
 From the module root, run:
 
 ```sh
-go test -run '^$' -bench '^BenchmarkTurnResultMemory$' -benchmem -benchtime=1x -count=5 .
+go test -run '^$' -bench '^BenchmarkTurnResultMemory$' -benchmem -benchtime=8x -count=3 .
 ```
 
-Both cases replay a turn with the same final answer, using 100 or 10,000 text
-deltas. `B/op` measures total allocation during replay and aggregation.
-`retained-B/result` estimates the live Go heap held by one completed result
-by comparing heap samples after garbage collection with the result reachable
-and after release. The replay queue is sized to hold the full transcript.
+Each workload replays the same short final answer through `Run` and `RunSummary`.
+The delta workloads emit 100 or 10,000 text deltas. The command workloads emit
+one or 32 completed commands with 32 KiB of output each. `B/op` measures total
+allocation during replay and aggregation. `retained-B/result` estimates the
+average live heap per completed result by sampling after garbage collection with
+up to eight results reachable and again after release. The replay queue is sized to hold the full transcript.
 Compare repeated samples on the same toolchain and machine. Process RSS,
 the Codex subprocess, and peak memory during a live turn are outside this measurement.
