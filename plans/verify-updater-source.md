@@ -18,7 +18,7 @@ An SDK maintainer running `.codex/skills/update-codex-protocol/scripts/update_co
 - [x] (2026-12-06 05:58Z) Selected a stable upstream tag, compared its advertised and fetched commits, and used the verified commit for the temporary worktree.
 - [x] (2026-12-06 05:58Z) Cleared `CODEX_REPO_REF` for both generation passes and passed the offline fixture, including tag movement and remote error cases.
 - [x] (2026-12-06 06:03Z) Passed the offline fixture, all existing shell fixtures, `go test ./...`, `go test -race ./...`, vet, Staticcheck, govulncheck, actionlint, Bash syntax checks, and `git diff --check`.
-- [ ] Review the complete diff, open a protected pull request, and confirm its required Quality checks.
+- [x] (2026-12-06 06:05Z) Reviewed and committed the complete diff, opened protected PR #39, linked it to COLIN-234, and confirmed Quality passed on Go 1.26, Go 1.27, and coverage.
 
 ## Surprises & Discoveries
 
@@ -35,7 +35,7 @@ The first fixture run against extracted old behavior failed on both regressions.
 
 ## Outcomes & Retrospective
 
-The source selection and generation environment changes are implemented. The offline fixture and local quality gates pass. The protected pull request remains. The updater now prints the selected tag and verified commit before generation; generation runs from that worktree with the inherited ref removed.
+The source selection and generation environment changes are implemented in [PR #39](https://github.com/pmenglund/codex-sdk-go/pull/39). The offline fixture and local quality gates pass, and GitHub Quality passed on Go 1.26, Go 1.27, and coverage. The updater now prints the selected tag and verified commit before generation; generation runs from that worktree with the inherited ref removed. The PR awaits the repository's normal review and merge process.
 
 ## Context and Orientation
 
@@ -92,6 +92,7 @@ The fixture runs entirely against temporary Git repositories, so the commit iden
 
     Local validation: shell fixtures, Go unit and race suites, vet, Staticcheck,
     govulncheck, actionlint, Bash syntax, and git diff --check all passed.
+    GitHub Quality: Go 1.26, Go 1.27, and Coverage report passed in run 47616072745.
 
 ## Interfaces and Dependencies
 
@@ -104,3 +105,5 @@ During drafting, the first milestone was changed to extract the current function
 During implementation, the fixture added an annotated-tag case followed by a newer lightweight-tag case. This proves both Git tag forms resolve to commits while preserving a clear failing-first check against the local-only tag.
 
 The offline fixture was then extended to invoke the real updater on failure paths through a Git wrapper that redirects only its canonical upstream URL to temporary local remotes. This verifies the script's cleanup and early exit without requiring GitHub or a Codex build.
+
+At handoff, the plan records the protected pull request and the first successful Quality run. This closes the implementation checklist while leaving merge to the repository's review process.
