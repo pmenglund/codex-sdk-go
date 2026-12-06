@@ -76,18 +76,14 @@ defer stream.Close()
 for {
     note, err := stream.Next(ctx)
     if err != nil {
-		panic(err)
+        panic(err)
     }
     fmt.Printf("%s\n", note.Method)
-	if note.Method == "turn/failed" {
-		panic("turn failed")
-	}
-	if note.Method == "turn/completed" {
-		if completed, ok := note.Params.(protocol.TurnCompletedNotification); ok &&
-			completed.Turn != nil && completed.Turn.Status == protocol.TurnStatusFailed {
-			panic(fmt.Errorf("turn failed: %v", completed.Turn.Error))
-		}
-		break
+    if done, err := codex.TurnOutcome(note); done {
+        if err != nil {
+            panic(err)
+        }
+        break
     }
 }
 ```
@@ -142,8 +138,8 @@ if errors.Is(err, codex.ErrTurnFailed) {
 }
 ```
 
-A completion with an undecodable, omitted, or null turn, or a turn without a
-status, returns a `*codex.TurnError` with the raw notification and the partial
+A completion with an undecodable, omitted, or null turn, or a status other than
+`completed`, `interrupted`, or `failed`, returns a `*codex.TurnError` with the raw notification and the partial
 result.
 
 `FinalResponse` uses completed `agentMessage` items with phase `final_answer`
@@ -650,3 +646,19 @@ normal suite; credentialed end-to-end tests run in the separate Trusted E2E
 workflow. The raw Go profile includes generated source, examples, and untagged
 test support, so its percentage can differ from Codecov's. Include these
 exclusions when reporting or comparing coverage figures.
+
+### Benchmark turn memory
+
+From the module root, run:
+
+```sh
+go test -run '^$' -bench '^BenchmarkTurnResultMemory$' -benchmem -benchtime=1x -count=5 .
+```
+
+Both cases replay a turn with the same final answer, using 100 or 10,000 text
+deltas. `B/op` measures total allocation during replay and aggregation.
+`retained-B/result` estimates the live Go heap held by one completed result
+by comparing heap samples after garbage collection with the result reachable
+and after release. The replay queue is sized to hold the full transcript.
+Compare repeated samples on the same toolchain and machine. Process RSS,
+the Codex subprocess, and peak memory during a live turn are outside this measurement.

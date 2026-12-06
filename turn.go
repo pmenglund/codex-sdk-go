@@ -171,36 +171,42 @@ func updateTurnResult(result *TurnResult, note rpc.Notification) {
 	}
 }
 
-func notificationError(note rpc.Notification) error {
-	return turnErrorFromNotification(note, nil)
+// TurnOutcome reports whether a notification ends a turn. Completed and
+// interrupted turns return (true, nil). Failures and invalid completions
+// return (true, *TurnError). Other events, including retrying errors, return
+// (false, nil). The error from this streaming helper has no aggregated Result.
+func TurnOutcome(note rpc.Notification) (done bool, err error) {
+	return turnOutcome(note, nil)
 }
 
-func turnErrorFromNotification(note rpc.Notification, result *TurnResult) error {
+func turnOutcome(note rpc.Notification, result *TurnResult) (bool, error) {
+	switch note.Method {
+	case "turn/completed", "turn/failed", "error":
+	default:
+		return false, nil
+	}
 	payload, err := parseTurnNotification(note)
 	willRetry := payload.WillRetry != nil && *payload.WillRetry
 	switch note.Method {
 	case "turn/completed":
-		if err == nil && payload.Turn != nil && payload.Turn.Status != "" && payload.Turn.Status != protocol.TurnStatusFailed {
-			return nil
+		if err == nil && payload.Turn != nil && (payload.Turn.Status == protocol.TurnStatusCompleted || payload.Turn.Status == protocol.TurnStatusInterrupted) {
+			return true, nil
 		}
 	case "error":
 		if err == nil && willRetry {
-			return nil
+			return false, nil
 		}
-	case "turn/failed":
-	default:
-		return nil
 	}
 	turnErr := &TurnError{Result: result, Method: note.Method, Raw: append(json.RawMessage(nil), note.Raw...)}
 	if err != nil {
-		return turnErr
+		return true, turnErr
 	}
 	turnErr.WillRetry = willRetry
 	turnErr.Detail = payload.Error
 	if turnErr.Detail == nil && payload.Turn != nil {
 		turnErr.Detail = payload.Turn.Error
 	}
-	return turnErr
+	return true, turnErr
 }
 
 func notificationTurnIDs(note rpc.Notification) (threadID, turnID string) {

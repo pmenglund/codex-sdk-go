@@ -1,0 +1,38 @@
+name: Pinned CLI smoke tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/codex/**'
+      - '.github/scripts/install-codex-cli.sh'
+      - '.github/workflows/runtime-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install pinned Codex
+        run: |
+          .github/scripts/install-codex-cli.sh --destination "$RUNNER_TEMP/codex-bin" --target linux-x86_64
+          echo "$RUNNER_TEMP/codex-bin" >> "$GITHUB_PATH"
+      - name: Check production schemas
+        run: |
+          export CODEX_SCHEMA_TEST_DIR="$RUNNER_TEMP/codex-schema"
+          codex app-server generate-json-schema --out "$CODEX_SCHEMA_TEST_DIR"
+          go test -count=1 -v -run '^TestExternal(UnionInventory|ManualStructSchemaCoverage)WhenConfigured$' ./internal/codegen
+      - name: Exercise cancellation and archive with a local model provider
+        run: go test -count=1 -v -tags=e2e -run '^TestRealCodex(SynchronousCancellationInterrupts|ThreadArchiveRoundTripWithMockProvider)$' ./test/e2e

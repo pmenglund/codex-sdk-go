@@ -141,6 +141,10 @@ fi
 .github/scripts/test-validate-codex-metadata.sh
 .github/scripts/test-install-codex-cli.sh
 .github/scripts/test-update-codex-protocol-source.sh
+# Validate the reviewed manual types and union inventory against this exact source.
+schema_dir="$generation_tmp/schema"
+(cd "$generation_root/codex-rs" && cargo run -p codex-cli --bin codex -- app-server generate-json-schema --out "$schema_dir")
+export CODEX_SCHEMA_TEST_DIR="$schema_dir"
 go vet ./...
 go test ./...
 go test -race ./...

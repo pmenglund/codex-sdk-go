@@ -212,27 +212,28 @@ func (c *Client) Call(ctx context.Context, method string, params any, result any
 		c.deletePending(id)
 		return err
 	}
-	if err := c.send(ctx, payload); err != nil {
-		c.deletePending(id)
-		return err
-	}
-
-	select {
-	case <-c.done:
-		c.deletePending(id)
-		return c.errOrClosed()
-	case <-ctx.Done():
-		c.deletePending(id)
-		return ctx.Err()
-	case resp := <-respCh:
-		if resp.err != nil {
-			return resp.err
+	err = c.send(ctx, payload)
+	if err == nil {
+		select {
+		case resp := <-respCh:
+			return resp.decode(result)
+		case <-ctx.Done():
+			err = ctx.Err()
+		case <-c.done:
+			err = c.errOrClosed()
 		}
-		if result == nil {
-			return nil
-		}
-		return json.Unmarshal(resp.result, result)
 	}
+	c.deletePending(id)
+	// The reader dispatches the reply before observing EOF. This can happen
+	// even while the caller is still waiting for its write acknowledgement.
+	if errors.Is(err, io.EOF) {
+		select {
+		case resp := <-respCh:
+			return resp.decode(result)
+		default:
+		}
+	}
+	return err
 }
 
 // Notify sends a JSON-RPC notification.
@@ -289,22 +290,14 @@ func (c *Client) subscribeNotifications(threadID string, buffer int) *Notificati
 	c.subsMu.Unlock()
 
 	return &NotificationIterator{
-		ch:         sub.out,
-		subDone:    sub.done,
-		clientDone: c.done,
-		subErr:     sub.terminalError,
-		clientErr:  c.errOrClosed,
+		ch:      sub.out,
+		subDone: sub.done,
+		subErr:  sub.terminalError,
 		cancel: func() {
-			if id < 0 {
-				return
-			}
 			c.subsMu.Lock()
-			sub := c.subs[id]
 			delete(c.subs, id)
 			c.subsMu.Unlock()
-			if sub != nil {
-				sub.close(ErrNotificationSubscriptionClosed)
-			}
+			sub.close(ErrNotificationSubscriptionClosed)
 		},
 	}
 }
@@ -683,6 +676,13 @@ type response struct {
 	err    error
 }
 
+func (r response) decode(dst any) error {
+	if r.err != nil || dst == nil {
+		return r.err
+	}
+	return json.Unmarshal(r.result, dst)
+}
+
 // ErrNotificationOverflow identifies a notification subscription that was
 // closed because its configured capacity was exhausted.
 var ErrNotificationOverflow = errors.New("notification subscription overflow")
@@ -751,10 +751,19 @@ func (s *notificationSubscription) close(err error) {
 
 func (s *notificationSubscription) closeLocked(err error) {
 	if s.closed {
+		if errors.Is(s.err, io.EOF) && err == ErrNotificationSubscriptionClosed {
+			s.err = err
+			close(s.done)
+		}
 		return
 	}
 	s.closed = true
 	s.err = err
+	// A closed buffered channel delivers accepted notifications before EOF.
+	if errors.Is(err, io.EOF) {
+		close(s.out)
+		return
+	}
 	close(s.done)
 }
 
@@ -769,15 +778,14 @@ func (s *notificationSubscription) terminalError() error {
 
 // NotificationIterator iterates notifications from the server.
 type NotificationIterator struct {
-	ch         <-chan Notification
-	subDone    <-chan struct{}
-	clientDone <-chan struct{}
-	subErr     func() error
-	clientErr  func() error
-	cancel     func()
+	ch      <-chan Notification
+	subDone <-chan struct{}
+	subErr  func() error
+	cancel  func()
 }
 
-// Next returns the next notification or an error.
+// Next returns the next notification or an error. After peer EOF it drains
+// already queued notifications. Overflow and explicit unsubscribe stop immediately.
 func (it *NotificationIterator) Next(ctx context.Context) (Notification, error) {
 	select {
 	case <-it.subDone:
@@ -789,9 +797,10 @@ func (it *NotificationIterator) Next(ctx context.Context) (Notification, error) 
 		return Notification{}, ctx.Err()
 	case <-it.subDone:
 		return Notification{}, it.subErr()
-	case <-it.clientDone:
-		return Notification{}, it.clientErr()
-	case note := <-it.ch:
+	case note, ok := <-it.ch:
+		if !ok {
+			return Notification{}, it.subErr()
+		}
 		select {
 		case <-it.subDone:
 			return Notification{}, it.subErr()

@@ -160,16 +160,13 @@ func (h *TurnHandle) Run(ctx context.Context) (*TurnResult, error) {
 		result.Notifications = append(result.Notifications, note)
 		updateTurnResult(result, note)
 
-		switch note.Method {
-		case "turn/completed", "turn/failed", "error":
-			if turnErr := turnErrorFromNotification(note, result); turnErr != nil {
-				resolveLogger(h.logger).Error("codex turn failed", "thread_id", h.threadID, "turn_id", result.TurnID, "error", turnErr)
-				return result, turnErr
-			}
-			if note.Method == "turn/completed" {
+		if done, err := turnOutcome(note, result); done {
+			if err != nil {
+				resolveLogger(h.logger).Error("codex turn failed", "thread_id", h.threadID, "turn_id", result.TurnID, "error", err)
+			} else {
 				resolveLogger(h.logger).Info("codex turn completed", "thread_id", h.threadID, "turn_id", result.TurnID)
-				return result, nil
 			}
+			return result, err
 		}
 	}
 }
