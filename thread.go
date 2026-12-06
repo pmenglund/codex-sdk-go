@@ -25,6 +25,16 @@ func (t *Thread) Run(ctx context.Context, prompt string, opts *TurnOptions) (*Tu
 	return t.RunInputs(ctx, []Input{TextInput(prompt)}, opts)
 }
 
+// RunSummary sends a text prompt and waits for the turn to finish. The result
+// contains the final response and turn metadata. Notifications and Items are nil.
+func (t *Thread) RunSummary(ctx context.Context, prompt string, opts *TurnOptions) (*TurnResult, error) {
+	handle, err := t.StartTurn(ctx, []Input{TextInput(prompt)}, opts)
+	if err != nil {
+		return nil, err
+	}
+	return handle.RunSummary(ctx)
+}
+
 // RunInputs sends structured inputs and waits for the turn to finish. If ctx
 // is canceled or expires, it best-effort interrupts the remote turn before
 // returning the original context error. Use RunStreamed to retain manual

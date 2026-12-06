@@ -14,7 +14,7 @@ import (
 
 var turnInterruptCleanupTimeout = 2 * time.Second
 
-// ErrTurnConsumptionMode identifies attempts to mix Run, Next, and Stream on
+// ErrTurnConsumptionMode identifies attempts to mix Run, RunSummary, Next, and Stream on
 // the same TurnHandle or to consume it concurrently.
 var ErrTurnConsumptionMode = errors.New("turn handle already has a consumer")
 
@@ -133,10 +133,20 @@ func (h *TurnHandle) next(ctx context.Context, mode turnConsumptionMode) (rpc.No
 	}
 }
 
+// RunSummary waits for this turn to finish and leaves Notifications and Items nil.
+// It uses the same cancellation, overflow and terminal error handling as Run.
+func (h *TurnHandle) RunSummary(ctx context.Context) (*TurnResult, error) {
+	return h.run(ctx, false)
+}
+
 // Run waits for this turn to complete and returns its aggregated result. It
 // best-effort interrupts remote work after context cancellation, deadline, or
 // notification overflow; cleanup is bounded and the original error is returned.
 func (h *TurnHandle) Run(ctx context.Context) (*TurnResult, error) {
+	return h.run(ctx, true)
+}
+
+func (h *TurnHandle) run(ctx context.Context, retainHistory bool) (*TurnResult, error) {
 	if err := h.ensureReady(); err != nil {
 		return nil, err
 	}
@@ -157,8 +167,10 @@ func (h *TurnHandle) Run(ctx context.Context) (*TurnResult, error) {
 		if result.TurnID == "" {
 			result.TurnID = h.ID()
 		}
-		result.Notifications = append(result.Notifications, note)
-		updateTurnResult(result, note)
+		if retainHistory {
+			result.Notifications = append(result.Notifications, note)
+		}
+		updateTurnResult(result, note, retainHistory)
 
 		if done, err := turnOutcome(note, result); done {
 			if err != nil {

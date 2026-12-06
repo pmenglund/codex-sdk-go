@@ -56,6 +56,9 @@ func TestRealCodexHighLevelCoverageMatrix(t *testing.T) {
 		"MustJSON":             "unit tests; pure JSON helper with no app-server boundary",
 		"IsRetryable":          "unit tests; pure error helper with no app-server boundary",
 		"IsOverloaded":         "unit tests; pure error helper with no app-server boundary",
+
+		"Thread.RunSummary":     "TestRealCodexRunSummaryWithMockProvider",
+		"TurnHandle.RunSummary": "TestRealCodexRunSummaryWithMockProvider",
 	}
 	for helper, testName := range coverage {
 		if strings.TrimSpace(testName) == "" {

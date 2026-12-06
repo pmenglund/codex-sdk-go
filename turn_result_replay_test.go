@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -418,5 +419,68 @@ func TestStreamingAndBlockingTurnOutcomes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRunSummaryMatchesFullResult(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, params string
+		failed               bool
+	}{
+		{"completed", "turn/completed", `{"turn":{"id":"active","status":"completed","completedAt":20}}`, false},
+		{"interrupted", "turn/completed", `{"turn":{"id":"active","status":"interrupted","completedAt":20}}`, false},
+		{"failed", "turn/failed", `{"turn":{"id":"active","status":"failed","error":{"message":"stopped","additionalDetails":"details"}}}`, true},
+		{"terminal error", "error", `{"turnId":"active","willRetry":false,"error":{"message":"stopped","additionalDetails":"details"}}`, true},
+		{"malformed", "turn/completed", `{"turn":{"id":"active","items":42}}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entries := []rpc.TranscriptEntry{
+				readLine(rpc.JSONRPCNotification{Method: "turn/started", Params: json.RawMessage(`{"threadId":"thr_123","turn":{"id":"active","status":"inProgress","startedAt":10}}`)}),
+				readLine(rpc.JSONRPCNotification{Method: "error", Params: json.RawMessage(`{"turnId":"active","willRetry":true,"error":{"message":"retry"}}`)}),
+				readTurnItem("active", `{"type":"commandExecution","id":"cmd","command":"ls","cwd":"/tmp","commandActions":[],"status":"completed","aggregatedOutput":"output"}`),
+				readTurnItem("active", `{"wrapped":{"type":"agentMessage","id":"final","text":"answer"}}`),
+				readTurnItem("active", `{"type":"agentMessage","id":"comment","text":"comment","phase":"commentary"}`),
+				readTurnItem("stale", `{"type":"agentMessage","id":"old","text":"old"}`),
+				readTurnUsage("active", 17),
+				readLine(rpc.JSONRPCNotification{Method: tc.method, Params: json.RawMessage(tc.params)}),
+			}
+			ctx, handle := startTurnReplay(t, "active", entries...)
+			full, fullErr := handle.Run(ctx)
+			ctx, handle = startTurnReplay(t, "active", entries...)
+			summary, err := handle.RunSummary(ctx)
+			if full == nil || summary == nil || len(full.Items) != 3 || len(full.Notifications) != 7 {
+				t.Fatalf("missing result or history: Run error %v, RunSummary error %v", fullErr, err)
+			}
+			if summary.Notifications != nil || summary.Items != nil {
+				t.Fatalf("summary retained %d notifications and %d items", len(summary.Notifications), len(summary.Items))
+			}
+			full.Notifications, full.Items = nil, nil
+			if !reflect.DeepEqual(full, summary) || summary.FinalResponse != "answer" || summary.CreatedAt == nil || summary.CreatedAt.Unix() != 10 || summary.TokenUsage == nil || summary.TokenUsage.Total.TotalTokens != 17 {
+				t.Fatalf("full = %+v, summary = %+v", full, summary)
+			}
+			if tc.failed {
+				var turnErr *TurnError
+				if !errors.As(err, &turnErr) || !errors.Is(err, ErrTurnFailed) || turnErr.Result != summary || !reflect.DeepEqual(fullErr, err) {
+					t.Fatalf("full error = %#v, summary error = %#v", fullErr, err)
+				}
+			} else if err != nil || fullErr != nil || summary.CompletedAt == nil || summary.CompletedAt.Unix() != 20 {
+				t.Fatalf("completion time = %v, errors = %v, %v", summary.CompletedAt, err, fullErr)
+			}
+		})
+	}
+}
+
+func TestRunSummaryRejectsActiveStream(t *testing.T) {
+	ctx, handle := startTurnReplay(t, "active", readTurnEvent("turn/completed", "active", "completed"))
+	stream, err := handle.Stream()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := handle.RunSummary(ctx); !errors.Is(err, ErrTurnConsumptionMode) {
+		t.Fatalf("RunSummary with active stream returned %v", err)
+	}
+	n, err := stream.Next(ctx)
+	if err != nil || n.Method != "turn/completed" {
+		t.Fatalf("active stream returned %q, %v", n.Method, err)
 	}
 }
