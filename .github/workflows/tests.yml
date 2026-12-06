@@ -62,6 +62,7 @@ jobs:
           .github/scripts/test-release-tag-state.sh
           .github/scripts/test-validate-sdk-version-transition.sh
           .github/scripts/test-content-manifest.sh
+          .github/scripts/test-update-codex-protocol-source.sh
 
       - name: Validate SDK version transition
         if: github.event_name == 'pull_request'
