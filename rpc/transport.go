@@ -186,7 +186,7 @@ func ReadLineLimited(reader *bufio.Reader, maxBytes int) (string, error) {
 	if maxBytes <= 0 {
 		return "", errors.New("rpc line limit must be positive")
 	}
-	line := make([]byte, 0, min(maxBytes, reader.Size()))
+	var line []byte
 	for {
 		fragment, err := reader.ReadSlice('\n')
 		if err == nil {
@@ -195,19 +195,19 @@ func ReadLineLimited(reader *bufio.Reader, maxBytes int) (string, error) {
 		if len(fragment) > maxBytes-len(line) {
 			return "", ErrMessageTooLarge
 		}
+		if err == nil || (errors.Is(err, io.EOF) && len(line)+len(fragment) > 0) {
+			if line == nil {
+				// The complete payload fits in the reader buffer. Copy it
+				// directly into the string before the buffer is reused.
+				return string(fragment), nil
+			}
+			return string(append(line, fragment...)), nil
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return "", err
+		}
 		line = append(line, fragment...)
-		if err == nil {
-			break
-		}
-		if errors.Is(err, bufio.ErrBufferFull) {
-			continue
-		}
-		if errors.Is(err, io.EOF) && len(line) > 0 {
-			break
-		}
-		return "", err
 	}
-	return string(line), nil
 }
 
 // WriteLine writes a line to the connection.

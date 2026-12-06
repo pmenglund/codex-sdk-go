@@ -275,3 +275,48 @@ func TestSpawnStdioWithoutEnvInheritsParent(t *testing.T) {
 		t.Errorf("child env = %q, want inherited parent environment", line)
 	}
 }
+
+func TestReadLineLimitedOwnsReturnedString(t *testing.T) {
+	first := strings.Repeat("a", 127)
+	second := strings.Repeat("b", 127)
+	reader := bufio.NewReaderSize(strings.NewReader(first+"\n"+second), 128)
+	gotFirst, err := ReadLineLimited(reader, len(first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotSecond, err := ReadLineLimited(reader, len(second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotFirst != first || gotSecond != second {
+		t.Fatal("unexpected frames after reader buffer reuse")
+	}
+	if _, err := ReadLineLimited(reader, 128); !errors.Is(err, io.EOF) {
+		t.Fatalf("want EOF, got %v", err)
+	}
+}
+
+func BenchmarkReadLineLimited(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		size int
+	}{
+		{"128B", 128}, {"1KiB", 1024}, {"16KiB", 16384},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			payload := strings.Repeat("x", tc.size) + "\n"
+			source := strings.NewReader(payload)
+			reader := bufio.NewReader(source)
+			b.ReportAllocs()
+			b.SetBytes(int64(tc.size))
+			for b.Loop() {
+				source.Reset(payload)
+				reader.Reset(source)
+				line, err := ReadLineLimited(reader, DefaultMaxMessageBytes)
+				if err != nil || len(line) != tc.size {
+					b.Fatalf("got %d bytes, error %v", len(line), err)
+				}
+			}
+		})
+	}
+}
