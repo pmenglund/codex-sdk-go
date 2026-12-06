@@ -99,38 +99,33 @@ if ! git -C "$codex_root" rev-parse --show-toplevel >/dev/null 2>&1; then
 fi
 codex_root="$(cd "$codex_root" && pwd)"
 
-echo "Fetching upstream Codex tags in $codex_root"
-git -C "$codex_root" fetch --tags --force
-
-latest_tag="$({
-  git -C "$codex_root" tag --list 'rust-v*' | awk '
-    /^rust-v[0-9]+\.[0-9]+\.[0-9]+$/ { print }
-  ' | sort -V | tail -n 1
-})"
-if [[ -z "$latest_tag" ]]; then
-  echo "error: no stable rust-vMAJOR.MINOR.PATCH tags found in $codex_root" >&2
-  exit 1
-fi
-echo "Selected upstream Codex tag: $latest_tag"
+source "$sdk_root/.github/scripts/codex-updater-source.sh"
 
 generation_tmp="$(mktemp -d "${TMPDIR:-/tmp}/codex-sdk-go-upstream.XXXXXX")"
 generation_root="$generation_tmp/codex-source"
+temporary_ref="refs/codex-sdk-go/updater/$(basename "$generation_tmp")"
 cleanup_generation() {
   git -C "$codex_root" worktree remove --force "$generation_root" >/dev/null 2>&1 || true
+  git -C "$codex_root" update-ref -d "$temporary_ref" >/dev/null 2>&1 || true
   rm -rf "$generation_tmp"
 }
 trap cleanup_generation EXIT
-git -C "$codex_root" worktree add --detach "$generation_root" "$latest_tag"
 
-generate() {
-  CODEX_REPO_ROOT="$generation_root" go generate ./...
-}
+echo "Fetching upstream Codex tags in $codex_root"
+select_upstream_codex_source "$codex_root" "https://github.com/openai/codex.git" "$temporary_ref"
+echo "Selected upstream Codex tag: $selected_tag"
+git -C "$codex_root" worktree add --detach "$generation_root" "$selected_commit"
+if [[ "$(git -C "$generation_root" rev-parse HEAD)" != "$selected_commit" || ! -d "$generation_root/codex-rs" ]]; then
+  echo "error: verified Codex source checkout is invalid for $selected_tag at $selected_commit" >&2
+  exit 1
+fi
+echo "Verified upstream Codex commit: $selected_commit"
 
 echo "Running first deterministic generation"
-generate
+run_verified_generation "$generation_root"
 first_manifest="$(.github/scripts/content-manifest.sh protocol rpc internal/codegen)"
 echo "Running second deterministic generation"
-generate
+run_verified_generation "$generation_root"
 second_manifest="$(.github/scripts/content-manifest.sh protocol rpc internal/codegen)"
 if [[ "$first_manifest" != "$second_manifest" ]]; then
   echo "error: a second generation changed generated output" >&2
@@ -145,6 +140,7 @@ fi
 .github/scripts/validate-codex-metadata.sh
 .github/scripts/test-validate-codex-metadata.sh
 .github/scripts/test-install-codex-cli.sh
+.github/scripts/test-update-codex-protocol-source.sh
 go vet ./...
 go test ./...
 go test -race ./...
