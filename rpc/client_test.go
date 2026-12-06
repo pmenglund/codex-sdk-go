@@ -104,7 +104,10 @@ func TestThreadNotificationSubscriptionFiltersBeforeEnqueue(t *testing.T) {
 			params string
 			scoped bool
 		}{
-			{"other/delta", `{"threadId":"other"}`, false},
+			{"item/agentMessage/delta", `{"threadId":"other","turnId":"one","itemId":"m","delta":"text"}`, false},
+			{"item/agentMessage/delta", `{"threadId":42,"turnId":"one","itemId":"m","delta":"text"}`, false},
+			{"item/agentMessage/delta", `{"threadId":"current","turnId":"one","itemId":"m","delta":"text"}`, true},
+			{"item/agentMessage/delta", `{"threadId":"current","turnId":"one","delta":42}`, true},
 			{"other/status", `{"threadId":"other"}`, false},
 			{"invalid/scope", `{"threadId":42}`, false},
 			{"other/item", `{"threadId":"other"}`, false},
@@ -114,7 +117,7 @@ func TestThreadNotificationSubscriptionFiltersBeforeEnqueue(t *testing.T) {
 		}
 		all := client.SubscribeNotifications(len(events))
 		defer all.Close()
-		scoped := client.SubscribeThreadNotifications("current", 3)
+		scoped := client.SubscribeThreadNotifications("current", 5)
 		defer scoped.Close()
 		for _, event := range events {
 			transport.pushReadLine(mustJSON(JSONRPCNotification{
@@ -131,8 +134,8 @@ func TestThreadNotificationSubscriptionFiltersBeforeEnqueue(t *testing.T) {
 			}
 			if event.scoped {
 				note, err := scoped.Next(ctx)
-				if err != nil || note.Method != event.method {
-					t.Fatalf("thread notification = %s, %v; want %s", note.Method, err, event.method)
+				if err != nil || note.Method != event.method || string(note.Raw) != event.params {
+					t.Fatalf("thread notification = %s %s, %v; want %s %s", note.Method, note.Raw, err, event.method, event.params)
 				}
 			}
 		}

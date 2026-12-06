@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/pmenglund/codex-sdk-go/protocol"
 	"github.com/pmenglund/codex-sdk-go/rpc"
 )
 
@@ -11,6 +12,7 @@ func FuzzTurnNotification(f *testing.F) {
 	for _, seed := range []string{
 		`{"threadId":"thr_1"}`,
 		`{"threadId":"thr_1","turnId":"turn_1","turn":{"id":"turn_2"}}`,
+		`{"threadId":"thr_1","turnId":"turn_1","itemId":"m","delta":"{"}`,
 		`{"threadId":"thr_1","turnId":"turn_1","item":{"type":"future"}}`,
 		`{"threadId":"thr_1","turnId":"turn_1","turn":{"id":3}}`,
 		`{"threadId":42,"turnId":"turn_1"}`,
@@ -55,6 +57,13 @@ func FuzzTurnNotification(f *testing.F) {
 			}
 			if gotThread != fields.ThreadID || gotTurn != wantTurn {
 				t.Fatalf("notification IDs = (%q, %q), want (%q, %q)", gotThread, gotTurn, fields.ThreadID, wantTurn)
+			}
+			var delta protocol.AgentMessageDeltaNotification
+			if json.Unmarshal(data, &delta) == nil {
+				thread, turn := notificationTurnIDs(rpc.Notification{Method: "item/agentMessage/delta", Params: delta, Raw: data})
+				if thread != gotThread || turn != gotTurn {
+					t.Fatalf("decoded delta IDs = (%q, %q), raw IDs = (%q, %q)", thread, turn, gotThread, gotTurn)
+				}
 			}
 			return
 		}

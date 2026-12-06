@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -227,6 +228,13 @@ func turnOutcome(note rpc.Notification, result *TurnResult) (bool, error) {
 }
 
 func notificationTurnIDs(note rpc.Notification) (threadID, turnID string) {
+	if delta, ok := note.Params.(protocol.AgentMessageDeltaNotification); ok {
+		// Deltas have flat IDs. A second opening brace could introduce a
+		// nested turn.id, which takes precedence in the raw routing rules.
+		if bytes.Count(note.Raw, []byte{'{'}) <= 1 {
+			return delta.ThreadID, delta.TurnID
+		}
+	}
 	if len(note.Raw) == 0 {
 		payload, _ := parseTurnNotification(note)
 		if payload.Turn != nil && payload.Turn.ID != "" {

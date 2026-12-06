@@ -938,6 +938,20 @@ func TestInputHelpers(t *testing.T) {
 	}
 }
 
+func TestDecodedTextDeltaRoutingAllocations(t *testing.T) {
+	params := protocol.AgentMessageDeltaNotification{ThreadID: "thread", TurnID: "turn", ItemID: "item", Delta: "text"}
+	note := rpc.Notification{Method: "item/agentMessage/delta", Params: params, Raw: MustJSON(params)}
+	allocs := testing.AllocsPerRun(100, func() {
+		thread, turn := notificationTurnIDs(note)
+		if thread != params.ThreadID || turn != params.TurnID {
+			t.Fatalf("unexpected IDs: %q, %q", thread, turn)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("routing a decoded text delta allocated %g times", allocs)
+	}
+}
+
 func TestNotificationTurnIDs(t *testing.T) {
 	note := rpc.Notification{Raw: MustJSON(map[string]any{"threadId": "thr_1"})}
 	if threadID, turnID := notificationTurnIDs(note); threadID != "thr_1" || turnID != "" {
