@@ -69,6 +69,13 @@ Staticcheck v0.8.1 builds and analyzes the complete SDK with Go 1.26.11 in both
 matrix jobs because it cannot decode Go 1.27 export-data version 5. Vet,
 unit/race tests, and govulncheck use each matrix job's native toolchain.
 
+The `Go fuzz tests` workflow runs every night at 03:17 UTC and supports manual
+dispatch. It fuzzes RPC message parsing, line framing, and protocol decoding for
+60 seconds each. A failed job uploads the Go fuzz log and any saved inputs.
+To reproduce a saved input, place it under the package's `testdata/fuzz/<target>/`
+directory and run `go test -run '^<target>/<input>$' ./<package>`. Commit the
+minimized input alongside the fix so regular tests exercise it.
+
 The `Trusted E2E` workflow runs by manual dispatch or as the reusable release
 gate. Its `e2e` GitHub Environment must allow protected branches without
 required reviewers, and the reusable caller must provide `OPENAI_API_KEY`. The

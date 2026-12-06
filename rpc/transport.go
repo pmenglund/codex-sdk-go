@@ -2,7 +2,6 @@ package rpc
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -178,9 +177,8 @@ func (t *ConnTransport) ReadLine() (string, error) {
 	return ReadLineLimited(t.reader, DefaultMaxMessageBytes)
 }
 
-// ReadLineLimited reads one newline-delimited payload and rejects it before the
-// assembled payload exceeds maxBytes plus the delimiter. maxBytes must be
-// positive.
+// ReadLineLimited reads one newline-delimited payload. The payload may contain
+// at most maxBytes bytes, excluding the newline. maxBytes must be positive.
 func ReadLineLimited(reader *bufio.Reader, maxBytes int) (string, error) {
 	if reader == nil {
 		return "", errors.New("rpc line reader is nil")
@@ -188,10 +186,13 @@ func ReadLineLimited(reader *bufio.Reader, maxBytes int) (string, error) {
 	if maxBytes <= 0 {
 		return "", errors.New("rpc line limit must be positive")
 	}
-	line := make([]byte, 0, min(maxBytes+1, reader.Size()))
+	line := make([]byte, 0, min(maxBytes, reader.Size()))
 	for {
 		fragment, err := reader.ReadSlice('\n')
-		if len(line)+len(fragment) > maxBytes+1 {
+		if err == nil {
+			fragment = fragment[:len(fragment)-1]
+		}
+		if len(fragment) > maxBytes-len(line) {
 			return "", ErrMessageTooLarge
 		}
 		line = append(line, fragment...)
@@ -205,10 +206,6 @@ func ReadLineLimited(reader *bufio.Reader, maxBytes int) (string, error) {
 			break
 		}
 		return "", err
-	}
-	line = bytes.TrimSuffix(line, []byte{'\n'})
-	if len(line) > maxBytes {
-		return "", ErrMessageTooLarge
 	}
 	return string(line), nil
 }
