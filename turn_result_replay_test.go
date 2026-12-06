@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -327,6 +328,7 @@ func TestTurnRunRejectsMalformedCompletion(t *testing.T) {
 		{"missing turn", `{"threadId":"thr_123"}`},
 		{"null turn", `{"threadId":"thr_123","turn":null}`},
 		{"missing status", `{"threadId":"thr_123","turn":{"id":"active"}}`},
+		{"in progress", `{"threadId":"thr_123","turn":{"id":"active","status":"inProgress"}}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -371,6 +373,50 @@ func TestTurnRunIgnoresUnrelatedMalformedCompletion(t *testing.T) {
 					t.Fatalf("active result = turn %q, response %q, %d notifications", result.TurnID, result.FinalResponse, len(result.Notifications))
 				}
 			})
+		})
+	}
+}
+
+func TestStreamingAndBlockingTurnOutcomes(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, params string
+		failed               bool
+	}{
+		{"completed", "turn/completed", `{"turn":{"id":"active","status":"completed"}}`, false},
+		{"interrupted", "turn/completed", `{"turn":{"id":"active","status":"interrupted"}}`, false},
+		{"failed", "turn/completed", `{"turn":{"id":"active","status":"failed"}}`, true},
+		{"terminal error", "error", `{"turnId":"active","willRetry":false,"error":{"message":"stopped"}}`, true},
+		{"malformed", "turn/completed", `{"turn":{"id":"active","status":"inProgress"}}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entries := []rpc.TranscriptEntry{
+				readLine(rpc.JSONRPCNotification{Method: "error", Params: json.RawMessage(`{"turnId":"active","willRetry":true,"error":{"message":"retry"}}`)}),
+				readLine(rpc.JSONRPCNotification{Method: tc.method, Params: json.RawMessage(tc.params)}),
+			}
+			ctx, h := startTurnReplay(t, "active", entries...)
+			_, runErr := h.Run(ctx)
+			ctx, h = startTurnReplay(t, "active", entries...)
+			stream, err := h.Stream()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stream.Close()
+			for i := range entries {
+				n, err := stream.Next(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				done, err := TurnOutcome(n)
+				if done != (i == 1) {
+					t.Fatalf("event %d: done=%t", i, done)
+				}
+				if i == 0 && err != nil {
+					t.Fatal(err)
+				}
+				if i == 1 && ((err != nil) != tc.failed || errors.Is(err, ErrTurnFailed) != tc.failed || fmt.Sprint(err) != fmt.Sprint(runErr)) {
+					t.Fatalf("stream %v, Run %v, want failed=%t", err, runErr, tc.failed)
+				}
+			}
 		})
 	}
 }

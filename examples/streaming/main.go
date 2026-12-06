@@ -40,13 +40,9 @@ func main() {
 			panic(err)
 		}
 		fmt.Printf("%s\n", note.Method)
-		if note.Method == "turn/failed" {
-			panic("turn failed")
-		}
-		if note.Method == "turn/completed" {
-			if completed, ok := note.Params.(protocol.TurnCompletedNotification); ok &&
-				completed.Turn != nil && completed.Turn.Status == protocol.TurnStatusFailed {
-				panic(fmt.Errorf("turn failed: %v", completed.Turn.Error))
+		if done, err := codex.TurnOutcome(note); done {
+			if err != nil {
+				panic(err)
 			}
 			break
 		}

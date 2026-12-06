@@ -278,42 +278,42 @@ func TestExtractTextFromItemRaw(t *testing.T) {
 
 func TestNotificationError(t *testing.T) {
 	note := rpc.Notification{Method: "error", Raw: MustJSON(map[string]any{"willRetry": true})}
-	if err := notificationError(note); err != nil {
+	if _, err := TurnOutcome(note); err != nil {
 		t.Fatalf("expected nil error for willRetry")
 	}
 
 	note = rpc.Notification{Method: "error", Raw: MustJSON(map[string]any{"error": map[string]any{"message": "boom"}})}
-	if err := notificationError(note); err == nil || err.Error() != "boom" {
+	if _, err := TurnOutcome(note); err == nil || err.Error() != "boom" {
 		t.Fatalf("expected error boom, got %v", err)
 	}
 
 	note = rpc.Notification{Method: "turn/completed", Raw: MustJSON(map[string]any{"turn": map[string]any{"status": "failed", "error": map[string]any{"message": "fail"}}})}
-	if err := notificationError(note); err == nil || err.Error() != "fail" {
+	if _, err := TurnOutcome(note); err == nil || err.Error() != "fail" {
 		t.Fatalf("expected error fail, got %v", err)
 	}
 
 	note = rpc.Notification{Method: "turn/failed", Raw: MustJSON(map[string]any{"threadId": "thr_123", "turn": map[string]any{"status": "failed", "error": map[string]any{"message": "failed hard"}}})}
-	if err := notificationError(note); err == nil || err.Error() != "failed hard" {
+	if _, err := TurnOutcome(note); err == nil || err.Error() != "failed hard" {
 		t.Fatalf("expected error failed hard, got %v", err)
 	}
 
 	note = rpc.Notification{Method: "error", Raw: json.RawMessage("{bad")}
-	if err := notificationError(note); err == nil || err.Error() != "turn error" {
+	if _, err := TurnOutcome(note); err == nil || err.Error() != "turn error" {
 		t.Fatalf("expected generic turn error for malformed payload, got %v", err)
 	}
 
 	note = rpc.Notification{Method: "turn/completed", Raw: MustJSON(map[string]any{"turn": map[string]any{"status": "failed"}})}
-	if err := notificationError(note); err == nil || err.Error() != "turn failed" {
+	if _, err := TurnOutcome(note); err == nil || err.Error() != "turn failed" {
 		t.Fatalf("expected generic completed failure, got %v", err)
 	}
 
 	note = rpc.Notification{Method: "turn/failed", Raw: MustJSON(map[string]any{"error": map[string]any{"message": "payload boom"}})}
-	if err := notificationError(note); err == nil || err.Error() != "payload boom" {
+	if _, err := TurnOutcome(note); err == nil || err.Error() != "payload boom" {
 		t.Fatalf("expected payload error message, got %v", err)
 	}
 
 	note = rpc.Notification{Method: "turn/failed", Raw: json.RawMessage("{bad")}
-	if err := notificationError(note); err == nil || err.Error() != "turn failed" {
+	if _, err := TurnOutcome(note); err == nil || err.Error() != "turn failed" {
 		t.Fatalf("expected generic turn failed for malformed payload, got %v", err)
 	}
 }
