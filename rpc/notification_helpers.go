@@ -3,6 +3,8 @@ package rpc
 import (
 	"bytes"
 	"encoding/json"
+
+	"github.com/pmenglund/codex-sdk-go/protocol"
 )
 
 // UnmarshalParams decodes the raw notification params into v.
@@ -13,8 +15,11 @@ func (n Notification) UnmarshalParams(v any) error {
 	return json.Unmarshal(n.Raw, v)
 }
 
-func notificationThreadID(params json.RawMessage) (string, bool) {
-	params = bytes.TrimSpace(params)
+func notificationThreadID(note Notification) (string, bool) {
+	if delta, ok := note.Params.(protocol.AgentMessageDeltaNotification); ok {
+		return delta.ThreadID, true
+	}
+	params := bytes.TrimSpace(note.Raw)
 	if len(params) == 0 || params[0] != '{' {
 		return "", true
 	}

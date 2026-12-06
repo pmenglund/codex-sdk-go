@@ -50,6 +50,29 @@ func startTurnReplayWithEarlyEvents(t *testing.T, turnID string, early []rpc.Tra
 	return ctx, handle
 }
 
+func TestTurnHandleRoutesInterleavedTextDeltas(t *testing.T) {
+	const method = "item/agentMessage/delta"
+	const active = `{"threadId":"thr_123","turnId":"active","itemId":"msg","delta":"text"}`
+	const malformed = `{"threadId":"thr_123","turnId":"active","itemId":"msg","delta":42}`
+	var entries []rpc.TranscriptEntry
+	for _, params := range []string{
+		`{"threadId":"thr_123","turnId":"previous","itemId":"msg","delta":"stale"}`,
+		active,
+		`{"threadId":"thr_123","turnId":"active","turn":{"id":"previous"},"itemId":"msg","delta":"stale"}`,
+		`{"threadId":"thr_123","turnId":"previous","delta":42}`,
+		malformed,
+	} {
+		entries = append(entries, readLine(rpc.JSONRPCNotification{Method: method, Params: json.RawMessage(params)}))
+	}
+	ctx, handle := startTurnReplay(t, "active", entries...)
+	for _, want := range []string{active, malformed} {
+		n, err := handle.Next(ctx)
+		if err != nil || n.Method != method || string(n.Raw) != want {
+			t.Fatalf("Next = %s %s, %v; want %s", n.Method, n.Raw, err, want)
+		}
+	}
+}
+
 func TestTurnHandleBuffersOnlyItsThreadAndGlobalEvents(t *testing.T) {
 	for _, test := range []struct{ name, threadID, turnID string }{
 		{"different thread", "another-thread", "another-turn"},

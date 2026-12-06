@@ -386,7 +386,7 @@ func (c *Client) handleNotification(note JSONRPCNotification) {
 
 	threadID, validScope := "", true
 	if hasThreadFilters {
-		threadID, validScope = notificationThreadID(note.Params)
+		threadID, validScope = notificationThreadID(notification)
 	}
 	for _, entry := range subs {
 		if entry.sub.threadID != "" && (!validScope || (threadID != "" && entry.sub.threadID != threadID)) {
