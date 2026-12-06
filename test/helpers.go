@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -266,22 +265,11 @@ func CollectTurnStream(ctx context.Context, stream *codex.TurnStream) (*codex.Tu
 		}
 		result.Notifications = append(result.Notifications, note)
 		updateTurnResult(result, note)
-		if note.Method == "turn/completed" {
-			if turnErr := notificationError(note); turnErr != nil {
-				return nil, turnErr
+		if done, err := codex.TurnOutcome(note); done {
+			if err != nil {
+				return nil, err
 			}
 			return result, nil
-		}
-		if note.Method == "turn/failed" {
-			if turnErr := notificationError(note); turnErr != nil {
-				return nil, turnErr
-			}
-			return nil, errors.New("turn failed")
-		}
-		if note.Method == "error" {
-			if turnErr := notificationError(note); turnErr != nil {
-				return nil, turnErr
-			}
 		}
 	}
 }
@@ -425,38 +413,6 @@ func updateTurnResult(result *codex.TurnResult, note rpc.Notification) {
 	if note.Method == "thread/tokenUsage/updated" && payload.TokenUsage != nil {
 		result.TokenUsage = payload.TokenUsage
 	}
-}
-
-func notificationError(note rpc.Notification) error {
-	payload, err := parseTurnNotification(note)
-	if err != nil {
-		if note.Method == "error" || note.Method == "turn/failed" {
-			return errors.New("turn error")
-		}
-		return nil
-	}
-	if note.Method == "error" {
-		if payload.WillRetry != nil && *payload.WillRetry {
-			return nil
-		}
-		if payload.Error != nil && payload.Error.Message != "" {
-			return errors.New(payload.Error.Message)
-		}
-		return errors.New("turn error")
-	}
-	if note.Method == "turn/completed" && payload.Turn != nil && payload.Turn.Status == "failed" {
-		if payload.Turn.Error != nil && payload.Turn.Error.Message != "" {
-			return errors.New(payload.Turn.Error.Message)
-		}
-		return errors.New("turn failed")
-	}
-	if note.Method == "turn/failed" {
-		if payload.Turn != nil && payload.Turn.Error != nil && payload.Turn.Error.Message != "" {
-			return errors.New(payload.Turn.Error.Message)
-		}
-		return errors.New("turn failed")
-	}
-	return nil
 }
 
 func turnIDFromNotification(note rpc.Notification) string {

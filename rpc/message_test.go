@@ -194,10 +194,9 @@ func TestLegacyConstructorsRejectNilSynchronously(t *testing.T) {
 
 func TestNotificationIteratorNext(t *testing.T) {
 	subDone := make(chan struct{})
-	clientDone := make(chan struct{})
 	errFn := func() error { return errors.New("closed") }
 	ch := make(chan Notification, 1)
-	iter := NotificationIterator{ch: ch, subDone: subDone, clientDone: clientDone, subErr: errFn, clientErr: errFn}
+	iter := NotificationIterator{ch: ch, subDone: subDone, subErr: errFn}
 
 	ch <- Notification{Method: "note"}
 	note, err := iter.Next(context.Background())

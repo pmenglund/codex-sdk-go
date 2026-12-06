@@ -77,6 +77,12 @@ To reproduce a saved input, place it under the package's `testdata/fuzz/<target>
 directory and run `go test -run '^<target>/<input>$' ./<package>`. Commit the
 minimized input alongside the fix so regular tests exercise it.
 
+The `Pinned CLI smoke tests` workflow runs on protected-main pushes that change Go
+code, dependencies, or the pinned CLI setup. It installs the verified CLI, exports
+its production schemas for the two external codegen tests, and exercises turn
+cancellation and thread archive with a local model provider. The local protocol
+updater also runs the schema tests against its verified source worktree.
+
 The `Trusted E2E` workflow runs by manual dispatch or as the reusable release
 gate. Its `e2e` GitHub Environment must allow protected branches without
 required reviewers, and the reusable caller must provide `OPENAI_API_KEY`. The
