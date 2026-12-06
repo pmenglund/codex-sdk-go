@@ -1,0 +1,62 @@
+name: Go fuzz tests
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: rpc
+            target: FuzzParseMessage
+          - package: rpc
+            target: FuzzReadLineLimited
+          - package: protocol
+            target: FuzzProtocolDecode
+          - package: .
+            target: FuzzTurnNotification
+          - package: protocol
+            target: FuzzThreadItemsListPagination
+          - package: internal/codegen
+            target: FuzzSchemaUnion
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fuzz for 60 seconds
+        id: fuzz
+        shell: bash
+        env:
+          PACKAGE_DIR: ${{ matrix.package }}
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: |
+          go test "./$PACKAGE_DIR" -run '^$' -fuzz "^${FUZZ_TARGET}$" -fuzztime=60s -timeout=5m -parallel=2 2>&1 | tee "${RUNNER_TEMP}/fuzz.log"
+
+      - name: Upload failing inputs and log
+        if: failure() && steps.fuzz.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            ${{ matrix.package }}/testdata/fuzz/${{ matrix.target }}/
+            ${{ runner.temp }}/fuzz.log
+          if-no-files-found: error
+          retention-days: 14
