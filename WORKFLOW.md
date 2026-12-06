@@ -70,8 +70,9 @@ matrix jobs because it cannot decode Go 1.27 export-data version 5. Vet,
 unit/race tests, and govulncheck use each matrix job's native toolchain.
 
 The `Go fuzz tests` workflow runs every night at 03:17 UTC and supports manual
-dispatch. It fuzzes RPC message parsing, line framing, and protocol decoding for
-60 seconds each. A failed job uploads the Go fuzz log and any saved inputs.
+dispatch. It fuzzes RPC message parsing, line framing, protocol decoding, turn
+notifications, pagination cursors, and schema unions for 60 seconds each. A
+failed job uploads the Go fuzz log and any saved inputs.
 To reproduce a saved input, place it under the package's `testdata/fuzz/<target>/`
 directory and run `go test -run '^<target>/<input>$' ./<package>`. Commit the
 minimized input alongside the fix so regular tests exercise it.
