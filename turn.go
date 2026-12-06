@@ -42,7 +42,7 @@ type TurnOptions struct {
 	CollaborationMode any
 }
 
-// TurnResult aggregates notifications for a completed turn.
+// TurnResult holds the outcome of a turn. RunSummary leaves Notifications and Items nil.
 type TurnResult struct {
 	TurnID        string
 	Status        string
@@ -124,9 +124,26 @@ func (s *TurnStream) Close() {
 	s.iter.Close()
 }
 
-func updateTurnResult(result *TurnResult, note rpc.Notification) {
+func updateTurnResult(result *TurnResult, note rpc.Notification, retainHistory bool) {
 	if note.Method != "item/completed" && note.Method != "turn/started" && note.Method != "turn/completed" && note.Method != "turn/failed" && note.Method != "thread/tokenUsage/updated" {
 		return
+	}
+
+	// A typed non-message item cannot supply a final response. In summary
+	// mode, avoid copying its raw JSON, which can include large tool output.
+	if note.Method == "item/completed" && !retainHistory {
+		var item protocol.ThreadItem
+		switch n := note.Params.(type) {
+		case protocol.ItemCompletedNotification:
+			item = n.Item
+		case *protocol.ItemCompletedNotification:
+			if n != nil {
+				item = n.Item
+			}
+		}
+		if item.IsKnown() && item.Kind() != protocol.ThreadItemKindAgentMessage {
+			return
+		}
 	}
 
 	payload, err := parseTurnNotification(note)
@@ -134,12 +151,12 @@ func updateTurnResult(result *TurnResult, note rpc.Notification) {
 		return
 	}
 
-	if note.Method == "item/completed" {
-		if len(payload.Item) > 0 {
+	if note.Method == "item/completed" && len(payload.Item) > 0 {
+		if retainHistory {
 			result.Items = append(result.Items, payload.Item)
-			if text, ok := extractTextFromItemRaw(payload.Item); ok {
-				result.FinalResponse = text
-			}
+		}
+		if text, ok := extractTextFromItemRaw(payload.Item); ok {
+			result.FinalResponse = text
 		}
 	}
 

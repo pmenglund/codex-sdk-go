@@ -188,7 +188,7 @@ func TestTurnResultUsesOnlyAgentMessageAsFinalResponse(t *testing.T) {
 		{"type": "reasoning", "id": "reasoning_1", "text": "internal text"},
 	} {
 		raw := mustRaw(map[string]any{"threadId": "thr_1", "turnId": "turn_1", "completedAtMs": 1, "item": item})
-		updateTurnResult(result, rpc.Notification{Method: "item/completed", Raw: raw})
+		updateTurnResult(result, rpc.Notification{Method: "item/completed", Raw: raw}, true)
 	}
 	if result.FinalResponse != "final answer" {
 		t.Fatalf("unexpected final response: %q", result.FinalResponse)
