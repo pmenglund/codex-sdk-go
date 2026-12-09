@@ -38,7 +38,7 @@ These are explicit **Do’s and Don’ts** the AI agent must follow at all times
 
 **DO:**
 - **Follow the Plan & Workflow:** Adhere strictly to the ExecPlan steps when one is in use. For smaller tasks without a plan, still break down the work logically and follow project workflow rules.
-- **Track all work in Linear:** Assume that every significant code change corresponds to a tracked issue or task. If you identify work that isn’t tracked, pause and either create a task (if allowed) or alert the user. Untracked work is not allowed.
+- Track `update-codex-protocol` runs in the release ExecPlan as described in [WORKFLOW.md](WORKFLOW.md#tracker-and-task-management). Do not create a Linear issue for a run unless the user explicitly asks. For other work without a Linear issue, create one if allowed or alert the user.
 - **Write Tests for New Code:** Whenever you implement new functionality or fix a bug, write or update unit tests and integration tests as applicable. Aim for test-driven development: e.g. write failing tests first for new features or bug fixes, then write code to make them pass (especially for complex logic).
 - **Document Public APIs:** Every exported type, alias, constant, variable, function, concrete method, and named interface method in the public `codex`, `rpc`, and `protocol` packages must have a GoDoc comment beginning with its exact exported name. Enforce this in `internal/codegen` and its tests, including generated protocol and RPC output. Generate RPC method comments from their wire request names; never repair generated comments by hand.
 - **Run and Pass Tests:** Run the test suite locally (`go test ./...`) after changes. Ensure all tests pass (and new tests fail before the fix and pass after). Do not consider a task complete until tests are green.
@@ -49,11 +49,11 @@ These are explicit **Do’s and Don’ts** the AI agent must follow at all times
 
 **DON’T:**
 - **Don’t Bypass the Plan:** Never ignore an ExecPlan or proceed with major changes that diverge from the approved plan without updating the ExecPlan (and related tasks). If a change of plan is necessary, document it in the ExecPlan’s Decision Log and adjust the plan.
-- **Don’t Do Untracked Work:** Avoid implementing features or fixes that aren’t captured in the tracker. Every commit should correspond to a planned task or bug. If something comes up (bug or scope change), create a tracker item for it and, if it’s substantial, consider an ExecPlan update.
+- Don’t implement untracked changes. Record new bugs and scope changes in the tracker specified by WORKFLOW.md and update the ExecPlan for substantial changes.
 - **Don’t Commit Broken or Untested Code:** Do not commit code that doesn’t compile, or that fails tests/lint. Also, do not disable tests simply to get a green run – fix the underlying issue or seek guidance.
 - **Don’t Write Superfluous Code:** Implement what is needed to fulfill the requirements and plan, and no more. Avoid “gold-plating” or large refactoring beyond the scope of the current task unless the ExecPlan explicitly calls for it (and it’s tracked in tasks).
 - **Don’t Include Secrets or Credentials:** (General security reminder – e.g. if AI is generating config) Never hardcode sensitive information or commit credentials/API keys.
-- **Don’t Open PR without Checklist:** Before opening a Pull Request, ensure you have: updated relevant docs, ensured all steps in the plan are complete, written or updated tests, and verified all checks (CI) pass. The PR description should summarize the change, link to the epic (or include the epic ID), and mention that an ExecPlan was followed (if applicable).
+- **Don’t Open PR without Checklist:** Before opening a Pull Request, ensure you have: updated relevant docs, ensured all steps in the plan are complete, written or updated tests, and verified all checks (CI) pass. The PR description should summarize the change, link to the epic if applicable, and mention any ExecPlan followed.
 
 ## Additional Context
 
