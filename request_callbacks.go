@@ -129,6 +129,8 @@ func (h ServerRequestCallbacks) MCPServerElicitationRequest(ctx context.Context,
 // McpServerElicitationRequest preserves the legacy method spelling.
 //
 // Deprecated: use MCPServerElicitationRequest.
+//
+//go:fix inline
 func (h ServerRequestCallbacks) McpServerElicitationRequest(ctx context.Context, params protocol.MCPServerElicitationRequestParams) (*protocol.MCPServerElicitationRequestResponse, error) {
 	return h.MCPServerElicitationRequest(ctx, params)
 }

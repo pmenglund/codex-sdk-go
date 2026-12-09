@@ -96,6 +96,8 @@ func (h AutoApproveHandler) MCPServerElicitationRequest(ctx context.Context, par
 // McpServerElicitationRequest preserves the legacy method spelling.
 //
 // Deprecated: use MCPServerElicitationRequest.
+//
+//go:fix inline
 func (h AutoApproveHandler) McpServerElicitationRequest(ctx context.Context, params protocol.MCPServerElicitationRequestParams) (*protocol.MCPServerElicitationRequestResponse, error) {
 	return h.MCPServerElicitationRequest(ctx, params)
 }
@@ -239,6 +241,8 @@ func (RejectingApprovalHandler) MCPServerElicitationRequest(context.Context, pro
 // McpServerElicitationRequest preserves the legacy method spelling.
 //
 // Deprecated: use MCPServerElicitationRequest.
+//
+//go:fix inline
 func (h RejectingApprovalHandler) McpServerElicitationRequest(ctx context.Context, params protocol.MCPServerElicitationRequestParams) (*protocol.MCPServerElicitationRequestResponse, error) {
 	return h.MCPServerElicitationRequest(ctx, params)
 }

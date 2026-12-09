@@ -1335,7 +1335,7 @@ func writeCompatibilityAliases(outDir string, generated map[string]struct{}, cod
 	sort.Strings(constantNames)
 	for _, name := range constantNames {
 		canonical := constantCandidates[name]
-		fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\nconst %s = %s\n\n", name, canonical, canonical, name, canonical)
+		fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\n//\n//go:fix inline\nconst %s = %s\n\n", name, canonical, canonical, name, canonical)
 	}
 	return writeProtocolGoFile(outDir, filepath.Base(path), []byte(b.String()))
 }
@@ -1619,7 +1619,7 @@ func renderClientRequests(methods []rpcMethod, codexCommit string) []byte {
 			name := methodName(method.Method)
 			fmt.Fprintf(&b, "// %s calls %s without optional parameters. Use %s to supply parameters.\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx, nil) }\n\n", name, method.Method, clientMethodName(method), name, method.ResponseType, clientMethodName(method))
 			if legacy := legacyGoName(name); legacy != name {
-				fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx) }\n\n", legacy, name, name, legacy, method.ResponseType, name)
+				fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\n//\n//go:fix inline\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx) }\n\n", legacy, name, name, legacy, method.ResponseType, name)
 			}
 		}
 		fmt.Fprintf(&b, "// %s calls %s on the app-server.\n", clientMethodName(method), method.Method)
@@ -1643,9 +1643,9 @@ func renderClientRequests(methods []rpcMethod, codexCommit string) []byte {
 		legacy := legacyGoName(clientMethodName(method))
 		if legacy != clientMethodName(method) {
 			if method.ParamsType == "" {
-				fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx) }\n\n", legacy, clientMethodName(method), clientMethodName(method), legacy, method.ResponseType, clientMethodName(method))
+				fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\n//\n//go:fix inline\nfunc (c *Client) %s(ctx context.Context) (*protocol.%s, error) { return c.%s(ctx) }\n\n", legacy, clientMethodName(method), clientMethodName(method), legacy, method.ResponseType, clientMethodName(method))
 			} else {
-				fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\nfunc (c *Client) %s(ctx context.Context, params %s) (*protocol.%s, error) { return c.%s(ctx, params) }\n\n", legacy, clientMethodName(method), clientMethodName(method), legacy, paramsType(method.ParamsType), method.ResponseType, clientMethodName(method))
+				fmt.Fprintf(&b, "// %s is the former spelling of %s.\n//\n// Deprecated: use %s.\n//\n//go:fix inline\nfunc (c *Client) %s(ctx context.Context, params %s) (*protocol.%s, error) { return c.%s(ctx, params) }\n\n", legacy, clientMethodName(method), clientMethodName(method), legacy, paramsType(method.ParamsType), method.ResponseType, clientMethodName(method))
 			}
 		}
 	}
