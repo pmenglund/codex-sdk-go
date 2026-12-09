@@ -340,6 +340,19 @@ before the process starts. Set `CompatibilityPolicy: codex.Warn` only after
 validating compatibility (and provide a logger to see the warning), or
 `codex.Ignore` to skip the probe. Custom transports are never probed.
 
+### Updating to protocol 0.175.0
+
+`AccountRateLimitsReadWithParams` accepts a `ThreadID` to read limits from the
+thread's provider. Calling `AccountRateLimitsRead` still uses the default
+provider. Spend amounts are decimal strings, and a limit can be `"unlimited"`.
+A nil `SpendControlLimitSnapshot.Unit` means credits. A nil
+`ConfigRequirements.AllowLocal` means local sessions are allowed.
+
+Notification handlers with an exhaustive switch should handle
+`thread/sample/textDelta`. Its `ThreadSampleTextDeltaNotification` carries
+provisional text and the original string or integer request ID as
+`json.RawMessage`.
+
 ### Updating to protocol 0.174.0
 
 This SDK targets Codex CLI 0.174.x. The low-level client adds

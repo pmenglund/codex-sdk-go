@@ -733,18 +733,45 @@ func (notification *ThreadSearchPartialNotification) UnmarshalJSON(data []byte) 
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
-	var idString *string
-	var idNumber *int64
-	if err := json.Unmarshal(decoded.RequestID, &idString); err != nil || idString == nil {
-		if err := json.Unmarshal(decoded.RequestID, &idNumber); err != nil || idNumber == nil {
-			return errors.New("partial thread search requires a string or signed 64-bit integer requestId")
-		}
+	if !validRequestID(decoded.RequestID) {
+		return errors.New("partial thread search requires a string or signed 64-bit integer requestId")
 	}
 	if decoded.Data == nil {
 		return errors.New("partial thread search requires a data array")
 	}
 	*notification = ThreadSearchPartialNotification(decoded)
 	return nil
+}
+
+// ThreadSampleTextDeltaNotification carries provisional text for a sample request.
+type ThreadSampleTextDeltaNotification struct {
+	Delta     string          `json:"delta"`
+	RequestID json.RawMessage `json:"requestId"`
+}
+
+// UnmarshalJSON reads provisional text and preserves the original string or int64 request ID.
+func (notification *ThreadSampleTextDeltaNotification) UnmarshalJSON(data []byte) error {
+	var wire struct {
+		Delta     *string         `json:"delta"`
+		RequestID json.RawMessage `json:"requestId"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	if wire.Delta == nil || !validRequestID(wire.RequestID) {
+		return errors.New("sample text delta requires delta text and a string or signed 64-bit integer requestId")
+	}
+	*notification = ThreadSampleTextDeltaNotification{Delta: *wire.Delta, RequestID: wire.RequestID}
+	return nil
+}
+
+func validRequestID(raw json.RawMessage) bool {
+	var text *string
+	if json.Unmarshal(raw, &text) == nil && text != nil {
+		return true
+	}
+	var number *int64
+	return json.Unmarshal(raw, &number) == nil && number != nil
 }
 
 // ThreadSearchResult describes a thread and the matching text excerpt.

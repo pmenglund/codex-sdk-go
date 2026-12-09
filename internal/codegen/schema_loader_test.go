@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -99,5 +100,50 @@ func TestHookRunSourceKeepsItsEnum(t *testing.T) {
 	}
 	if source := string(sources["types.go"]); !strings.Contains(source, "Source HookSource") {
 		t.Fatalf("hook source lost its enum:\n%s", source)
+	}
+}
+
+func TestGenerateProtocolDefaultedFields(t *testing.T) {
+	approveEmptyOpaqueInventory(t)
+	root := t.TempDir()
+	dir := t.TempDir()
+	// The upstream models express the optional currency unit as an allOf reference.
+	fixtures := map[string]string{
+		"ConfigRequirements":        `{"title":"ConfigRequirements","type":"object","properties":{"allowLocal":{"type":"boolean","default":true}}}`,
+		"SpendControlLimitSnapshot": `{"title":"SpendControlLimitSnapshot","type":"object","properties":{"unit":{"allOf":[{"$ref":"#/definitions/SpendControlUnit"}],"default":"credit"}},"definitions":{"SpendControlUnit":{"type":"string","enum":["credit","usd"]}}}`,
+	}
+	for name, schema := range fixtures {
+		if err := os.WriteFile(filepath.Join(dir, name+".json"), []byte(schema), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := generateProtocolTypes(dir, root, testCodexCommit, testCodexVersion); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "protocol", "types_gen.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"AllowLocal *bool", "Unit *SpendControlUnit"} {
+		if !strings.Contains(string(data), field) {
+			t.Errorf("generated models missing %s", field)
+		}
+	}
+}
+
+func TestChangedProtocolDefaultsStopGeneration(t *testing.T) {
+	for _, schema := range []string{
+		`{"title":"ConfigRequirements","properties":{"allowLocal":{"type":"boolean","default":false}}}`,
+		`{"title":"ConfigRequirements","required":["allowLocal"],"properties":{"allowLocal":{"type":"boolean","default":true}}}`,
+		`{"title":"SpendControlLimitSnapshot","properties":{"unit":{"allOf":[{"$ref":"#/definitions/SpendControlUnit"}],"default":"usd"}}}`,
+		`{"title":"SpendControlLimitSnapshot","properties":{"unit":{"allOf":[{"$ref":"#/definitions/OtherUnit"}],"default":"credit"}}}`,
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "schema.json"), []byte(schema), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := generateProtocolTypes(dir, t.TempDir(), testCodexCommit, testCodexVersion); !errors.Is(err, errProtocolDefault) {
+			t.Errorf("generation for %s returned %v", schema, err)
+		}
 	}
 }
