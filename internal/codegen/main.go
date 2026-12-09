@@ -29,7 +29,7 @@ const (
 	codexRepoRootEnv             = "CODEX_REPO_ROOT"
 	codexRepoRefEnv              = "CODEX_REPO_REF"
 	opaqueInterfaceInventoryEnv  = "CODEX_PRINT_OPAQUE_INTERFACE_INVENTORY"
-	approvedUnionInventorySHA256 = "237c24e206d6a79e519e2c805781a0cd42d73212309de4cb0110dca12731d77d"
+	approvedUnionInventorySHA256 = "decc35fe69f19ebed81245471c106570b11498e588ae4dc8a181b4b994877586"
 )
 
 var approvedOpaqueInterfaceInventorySHA256 = "f9d434ea723e6fd8e9ed54f7164b845be054e46adaa26627c19fb4779ee9a68c"
@@ -125,7 +125,7 @@ func generateProtocolTypes(schemaDir, repoRoot, codexCommit, codexVersion string
 		Tags:               []string{"json"},
 		Capitalizations:    []string{"ID", "JSON", "RPC", "MCP", "OAuth", "HTTP", "URL", "SSE", "UUID"},
 		OnlyModels:         true,
-		Loader:             protocolSchemaLoader{schemas.NewDefaultCacheLoader(nil, nil)},
+		Loader:             schemas.NewCachedLoader(protocolSchemaLoader{schemas.NewDefaultMultiLoader(nil, nil)}, map[string]*schemas.Schema{}),
 	}
 	gen, err := generator.New(cfg)
 	if err != nil {
@@ -155,7 +155,7 @@ func generateProtocolTypes(schemaDir, repoRoot, codexCommit, codexVersion string
 			titles = append(titles, title)
 		}
 		if err := safeDoFile(gen, file); err != nil {
-			if title == "" {
+			if title == "" || errors.Is(err, errProtocolDefault) {
 				return fmt.Errorf("generate types from %s: %w", file, err)
 			}
 			fallbacks = append(fallbacks, title)
@@ -281,6 +281,7 @@ var requiredManualSchemaCoverage = map[string]struct{}{
 	"ThreadResumeResponse":                    {},
 	"ThreadRevertResponse":                    {},
 	"ThreadSearchPartialNotification":         {},
+	"ThreadSampleTextDeltaNotification":       {},
 	"ThreadSearchResult":                      {},
 	"ThreadSection":                           {},
 	"ThreadSectionCreateResponse":             {},
@@ -1341,14 +1342,15 @@ func writeCompatibilityAliases(outDir string, generated map[string]struct{}, cod
 
 func skipSchemaFiles() map[string]bool {
 	return map[string]bool{
-		"JSONRPCMessage.json":      true,
-		"JSONRPCRequest.json":      true,
-		"JSONRPCResponse.json":     true,
-		"JSONRPCNotification.json": true,
-		"JSONRPCError.json":        true,
-		"JSONRPCErrorError.json":   true,
-		"EventMsg.json":            true,
-		"RequestId.json":           true,
+		"JSONRPCMessage.json":                    true,
+		"JSONRPCRequest.json":                    true,
+		"JSONRPCResponse.json":                   true,
+		"JSONRPCNotification.json":               true,
+		"JSONRPCError.json":                      true,
+		"JSONRPCErrorError.json":                 true,
+		"EventMsg.json":                          true,
+		"RequestId.json":                         true,
+		"ThreadSampleTextDeltaNotification.json": true, // Handwritten decoder preserves the request ID.
 	}
 }
 
@@ -1803,6 +1805,7 @@ func manualProtocolTypes() map[string]struct{} {
 		"SanitizedDynamicToolCallResponseJSON":             {},
 		"ThreadItemOutputDeferral":                         {},
 		"ThreadSearchPartialNotification":                  {},
+		"ThreadSampleTextDeltaNotification":                {},
 		"ThreadSearchResult":                               {},
 		"OtelExporter":                                     {},
 		"CodexErrorInfo":                                   {},

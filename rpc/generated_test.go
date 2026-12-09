@@ -236,8 +236,11 @@ func TestGeneratedNotifications(t *testing.T) {
 	}
 	for method := range notificationParsers {
 		params := json.RawMessage("{}")
-		if method == "thread/search/partial" {
+		switch method {
+		case "thread/search/partial":
 			params = json.RawMessage(`{"requestId":"search","data":[]}`)
+		case "thread/sample/textDelta":
+			params = json.RawMessage(`{"requestId":"sample","delta":"text"}`)
 		}
 		note, err := parseServerNotification(method, params)
 		if err != nil {
