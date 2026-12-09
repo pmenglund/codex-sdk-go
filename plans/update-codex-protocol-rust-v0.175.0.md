@@ -15,7 +15,7 @@ Publish Go bindings for the stable Codex 0.175.0 app-server protocol. Existing c
 - [x] Verified the generated API changes using the official CLI schema. Added the decoder, compatibility tests, CLI metadata and README migration notes.
 - [x] Passed two source generations and the complete updater gate on Go 1.26.11. Go 1.27.4 passed vet, unit and race tests and govulncheck. Seven credential-free official CLI tests passed under the race detector. All nine generated files match the official CLI preview.
 - [x] Addressed architecture and QA review. The schema loader checks the reviewed defaults and Go tests cover the public notification union.
-- [ ] Merge the reviewed PR through protection and verify the published tag against the gated merge.
+- [x] [PR #44](https://github.com/pmenglund/codex-sdk-go/pull/44) merged through protection. All seven [Release jobs](https://github.com/pmenglund/codex-sdk-go/actions/runs/48362394671) passed, including credentialed E2E and publication. Verified the annotated tag against the tested merge.
 
 ## Surprises & Discoveries
 
@@ -29,7 +29,7 @@ The two official stable exports have the same request methods. The new notificat
 
 ## Outcomes & Retrospective
 
-The SDK exposes the new notification and optional fields. Source and official CLI exports match byte for byte. Verification of the published tag will close this release.
+The SDK exposes the new notification and optional fields. Source and official CLI exports match byte for byte. The release workflow published [v0.175.0](https://github.com/pmenglund/codex-sdk-go/tree/v0.175.0). GitHub reported annotated tag object `2e2cb25a019e4d6b02f52d48913949a350c4da8c`. Its peeled commit, the release run’s head SHA and the protected PR merge all matched `ae912b7173e760b6c403943ee7f3d2e0c972658d`. The active tag ruleset prohibits deletion and rewrites of v* tags and has no bypass actors.
 
 ## Context and Orientation
 
