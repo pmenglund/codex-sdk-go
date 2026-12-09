@@ -4,7 +4,9 @@ This document describes our development workflow, from task planning to coding, 
 
 ## Tracker and Task Management
 
-- **Tracker System:** We use **Linear** for issue tracking. All work must be associated with a Linear issue:
+For `update-codex-protocol` runs, the release ExecPlan in `plans/update-codex-protocol-rust-vMAJOR.MINOR.PATCH.md` is the tracker. Use its path in the Tracker Mapping section and link the plan in the pull request. Skip all Linear steps and issue ID requirements throughout this workflow unless the user explicitly requests Linear tracking. A check that finds no update needs no plan or issue.
+
+- **Tracker System:** All other work requires a Linear issue.
     - Minor changes and bug fixes are usually individual issues (e.g., “Bug: fix login error”).
     - Large features or epics are tracked as **projects** or **initiatives** with multiple issues or stories.
 - **Project vs Issue:** A *project/initiative* represents a large feature or project (spanning multiple days or involving multiple subtasks). An *issue* (story/task/bug) is a single unit of work (often a part of a project). By default, we create **one ExecPlan per project/initiative** to coordinate all its issues.
