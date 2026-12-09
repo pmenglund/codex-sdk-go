@@ -149,6 +149,8 @@ func NewRecordTransportChecked(transport Transport) (*RecordTransport, error) {
 // NewRercordTransport wraps a transport and records traffic.
 //
 // Deprecated: use NewRecordTransport.
+//
+//go:fix inline
 func NewRercordTransport(transport Transport) *RecordTransport {
 	return NewRecordTransport(transport)
 }

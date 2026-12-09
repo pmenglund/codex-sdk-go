@@ -70,6 +70,20 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: .github/scripts/validate-sdk-version-transition.sh "$BASE_SHA" HEAD
 
+      - name: Check SDK migrations
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RELEASE_SHA: ${{ inputs.candidate_sha }}
+        run: |
+          args=(-check)
+          if [[ -n "$BASE_SHA" ]]; then
+            args+=(-base "$BASE_SHA")
+          fi
+          if [[ -n "$RELEASE_SHA" ]]; then
+            args+=(-release)
+          fi
+          go run ./internal/migrations "${args[@]}"
+
       - name: Validate workflows
         if: matrix.coverage
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7

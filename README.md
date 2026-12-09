@@ -105,3 +105,4 @@ provisional text and the original string or integer request ID as
 `json.RawMessage`.
 
 For earlier releases and migration examples, see [Upgrading](UPGRADING.md).
+For `go fix` commands and manual replacements, see [Migrate deprecated APIs](MIGRATIONS.md).

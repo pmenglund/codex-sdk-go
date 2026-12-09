@@ -605,7 +605,7 @@ func TestWriteCompatibilityAliases(t *testing.T) {
 		"type AmazonBedrockCredentialSource string",
 		"const AmazonBedrockCredentialSourceAwsManaged AmazonBedrockCredentialSource = \"awsManaged\"",
 		"const AmazonBedrockCredentialSourceCodexManaged AmazonBedrockCredentialSource = \"codexManaged\"",
-		"const ClientRequestKindMcpServerOauthLogin = ClientRequestKindMCPServerOAuthLogin",
+		"//go:fix inline\nconst ClientRequestKindMcpServerOauthLogin = ClientRequestKindMCPServerOAuthLogin",
 		"Deprecated: use MCPServerOAuthLoginParams.",
 	} {
 		if !strings.Contains(text, want) {
@@ -1553,4 +1553,19 @@ func withGitCombinedOutput(t *testing.T, fn func(args ...string) ([]byte, error)
 	t.Cleanup(func() {
 		gitCombinedOutput = original
 	})
+}
+
+func TestInlineOnlyLegacyRPCForwards(t *testing.T) {
+	source := string(renderClientRequests([]rpcMethod{
+		{Method: "account/gatewayOAuth/login", ParamsType: "*GatewayOAuthLoginParams", ResponseType: "GatewayOAuthLoginResponse"},
+		{Method: "config/mcpServer/reload", ResponseType: "MCPServerRefreshResponse"},
+	}, testCodexCommit))
+	for _, name := range []string{"AccountGatewayOauthLogin", "AccountGatewayOauthLoginWithParams", "ConfigMcpServerReload"} {
+		if !strings.Contains(source, "//go:fix inline\nfunc (c *Client) "+name+"(") {
+			t.Errorf("missing inline directive for %s", name)
+		}
+	}
+	if strings.Count(source, "//go:fix inline") != 3 {
+		t.Error("unexpected number of RPC directives")
+	}
 }

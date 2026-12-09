@@ -167,54 +167,76 @@ const AmazonBedrockCredentialSourceCodexManaged AmazonBedrockCredentialSource = 
 // ClientRequestKindConfigMcpServerReload is the former spelling of ClientRequestKindConfigMCPServerReload.
 //
 // Deprecated: use ClientRequestKindConfigMCPServerReload.
+//
+//go:fix inline
 const ClientRequestKindConfigMcpServerReload = ClientRequestKindConfigMCPServerReload
 
 // ClientRequestKindMcpServerOauthLogin is the former spelling of ClientRequestKindMCPServerOAuthLogin.
 //
 // Deprecated: use ClientRequestKindMCPServerOAuthLogin.
+//
+//go:fix inline
 const ClientRequestKindMcpServerOauthLogin = ClientRequestKindMCPServerOAuthLogin
 
 // ClientRequestKindMcpServerResourceRead is the former spelling of ClientRequestKindMCPServerResourceRead.
 //
 // Deprecated: use ClientRequestKindMCPServerResourceRead.
+//
+//go:fix inline
 const ClientRequestKindMcpServerResourceRead = ClientRequestKindMCPServerResourceRead
 
 // ClientRequestKindMcpServerStatusList is the former spelling of ClientRequestKindMCPServerStatusList.
 //
 // Deprecated: use ClientRequestKindMCPServerStatusList.
+//
+//go:fix inline
 const ClientRequestKindMcpServerStatusList = ClientRequestKindMCPServerStatusList
 
 // ClientRequestKindMcpServerToolCall is the former spelling of ClientRequestKindMCPServerToolCall.
 //
 // Deprecated: use ClientRequestKindMCPServerToolCall.
+//
+//go:fix inline
 const ClientRequestKindMcpServerToolCall = ClientRequestKindMCPServerToolCall
 
 // GuardianApprovalReviewActionKindMcpToolCall is the former spelling of GuardianApprovalReviewActionKindMCPToolCall.
 //
 // Deprecated: use GuardianApprovalReviewActionKindMCPToolCall.
+//
+//go:fix inline
 const GuardianApprovalReviewActionKindMcpToolCall = GuardianApprovalReviewActionKindMCPToolCall
 
 // ServerNotificationKindItemMcpToolCallProgress is the former spelling of ServerNotificationKindItemMCPToolCallProgress.
 //
 // Deprecated: use ServerNotificationKindItemMCPToolCallProgress.
+//
+//go:fix inline
 const ServerNotificationKindItemMcpToolCallProgress = ServerNotificationKindItemMCPToolCallProgress
 
 // ServerNotificationKindMcpServerOauthLoginCompleted is the former spelling of ServerNotificationKindMCPServerOAuthLoginCompleted.
 //
 // Deprecated: use ServerNotificationKindMCPServerOAuthLoginCompleted.
+//
+//go:fix inline
 const ServerNotificationKindMcpServerOauthLoginCompleted = ServerNotificationKindMCPServerOAuthLoginCompleted
 
 // ServerNotificationKindMcpServerStartupStatusUpdated is the former spelling of ServerNotificationKindMCPServerStartupStatusUpdated.
 //
 // Deprecated: use ServerNotificationKindMCPServerStartupStatusUpdated.
+//
+//go:fix inline
 const ServerNotificationKindMcpServerStartupStatusUpdated = ServerNotificationKindMCPServerStartupStatusUpdated
 
 // ServerRequestKindMcpServerElicitationRequest is the former spelling of ServerRequestKindMCPServerElicitationRequest.
 //
 // Deprecated: use ServerRequestKindMCPServerElicitationRequest.
+//
+//go:fix inline
 const ServerRequestKindMcpServerElicitationRequest = ServerRequestKindMCPServerElicitationRequest
 
 // ThreadItemKindMcpToolCall is the former spelling of ThreadItemKindMCPToolCall.
 //
 // Deprecated: use ThreadItemKindMCPToolCall.
+//
+//go:fix inline
 const ThreadItemKindMcpToolCall = ThreadItemKindMCPToolCall

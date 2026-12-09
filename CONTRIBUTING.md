@@ -5,6 +5,35 @@ From the repository root, run `go test ./...` to test the SDK and the
 [quality gates](WORKFLOW.md#quality-gates-validation--success-criteria).
 See [code generation](APP.md#code-generation) before changing generated files.
 
+## Maintaining SDK migrations
+
+Add each deprecated public symbol in `codex`, `rpc` or `protocol` to
+[`internal/migrations/registry.json`](internal/migrations/registry.json).
+Use `package.Name` or `package.Owner.Member`. Group symbols that share the
+same instructions, method and release window. Use `manual` with specific
+steps when no safe rewrite exists. Omit `to` if there is no single replacement.
+For `go_fix`, supply the replacement, add `//go:fix inline` to the old
+declaration and cover it in the consumer fixture in `internal/migrations/testdata`.
+Change the generator for generated declarations.
+
+Set `available_since` to `unreleased` until release preparation. Split a
+group before adding new symbols to a released group. Generate and check
+[the migration guide](MIGRATIONS.md) from the repository root.
+
+```sh
+go run ./internal/migrations -write
+go run ./internal/migrations -check -base origin/main
+go test -count=1 ./internal/migrations
+```
+
+Use a checkout with SDK tags and complete history. During release preparation
+replace pending values with the selected SDK tag, regenerate the guide and
+run the check with `-release`. Count published minor versions starting
+with the first tag providing each fix or manual entry. After three versions,
+review dependencies and record a decision. Keep the API unless removal is
+explicitly approved. For an approved removal, retain the historical mapping
+and set `removed_in` to the removal release's SDK tag.
+
 ## Tests and coverage
 
 Run the tests and produce the same raw coverage profile used by CI:

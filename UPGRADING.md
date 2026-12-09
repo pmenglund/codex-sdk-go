@@ -3,6 +3,8 @@
 The [README](README.md#updating-to-protocol-01750) covers the latest update.
 If you skipped releases, read the sections after your installed version
 from oldest to newest. Each section describes the SDK at that release.
+Use the [API migration guide](MIGRATIONS.md) to preview automatic edits
+and find the remaining manual steps.
 
 `protocol.GeneratedCodexVersion` identifies the upstream wire schema.
 The Go module tag identifies the SDK release. Check

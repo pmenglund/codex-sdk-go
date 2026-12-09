@@ -257,6 +257,8 @@ func (c *Client) AccountGatewayOAuthCancel(ctx context.Context) (*protocol.Gatew
 // AccountGatewayOauthCancel is the former spelling of AccountGatewayOAuthCancel.
 //
 // Deprecated: use AccountGatewayOAuthCancel.
+//
+//go:fix inline
 func (c *Client) AccountGatewayOauthCancel(ctx context.Context) (*protocol.GatewayOAuthCancelResponse, error) {
 	return c.AccountGatewayOAuthCancel(ctx)
 }
@@ -269,6 +271,8 @@ func (c *Client) AccountGatewayOAuthLogin(ctx context.Context) (*protocol.Gatewa
 // AccountGatewayOauthLogin is the former spelling of AccountGatewayOAuthLogin.
 //
 // Deprecated: use AccountGatewayOAuthLogin.
+//
+//go:fix inline
 func (c *Client) AccountGatewayOauthLogin(ctx context.Context) (*protocol.GatewayOAuthLoginResponse, error) {
 	return c.AccountGatewayOAuthLogin(ctx)
 }
@@ -289,6 +293,8 @@ func (c *Client) AccountGatewayOAuthLoginWithParams(ctx context.Context, params 
 // AccountGatewayOauthLoginWithParams is the former spelling of AccountGatewayOAuthLoginWithParams.
 //
 // Deprecated: use AccountGatewayOAuthLoginWithParams.
+//
+//go:fix inline
 func (c *Client) AccountGatewayOauthLoginWithParams(ctx context.Context, params *protocol.GatewayOAuthLoginParams) (*protocol.GatewayOAuthLoginResponse, error) {
 	return c.AccountGatewayOAuthLoginWithParams(ctx, params)
 }
@@ -301,6 +307,8 @@ func (c *Client) AccountGatewayOAuthRead(ctx context.Context) (*protocol.Gateway
 // AccountGatewayOauthRead is the former spelling of AccountGatewayOAuthRead.
 //
 // Deprecated: use AccountGatewayOAuthRead.
+//
+//go:fix inline
 func (c *Client) AccountGatewayOauthRead(ctx context.Context) (*protocol.GatewayOAuthReadResponse, error) {
 	return c.AccountGatewayOAuthRead(ctx)
 }
@@ -321,6 +329,8 @@ func (c *Client) AccountGatewayOAuthReadWithParams(ctx context.Context, params *
 // AccountGatewayOauthReadWithParams is the former spelling of AccountGatewayOAuthReadWithParams.
 //
 // Deprecated: use AccountGatewayOAuthReadWithParams.
+//
+//go:fix inline
 func (c *Client) AccountGatewayOauthReadWithParams(ctx context.Context, params *protocol.GatewayOAuthReadParams) (*protocol.GatewayOAuthReadResponse, error) {
 	return c.AccountGatewayOAuthReadWithParams(ctx, params)
 }
@@ -517,6 +527,8 @@ func (c *Client) ConfigMCPServerReload(ctx context.Context) (*protocol.MCPServer
 // ConfigMcpServerReload is the former spelling of ConfigMCPServerReload.
 //
 // Deprecated: use ConfigMCPServerReload.
+//
+//go:fix inline
 func (c *Client) ConfigMcpServerReload(ctx context.Context) (*protocol.MCPServerRefreshResponse, error) {
 	return c.ConfigMCPServerReload(ctx)
 }
@@ -767,6 +779,8 @@ func (c *Client) MCPServerOAuthLogin(ctx context.Context, params protocol.MCPSer
 // McpServerOauthLogin is the former spelling of MCPServerOAuthLogin.
 //
 // Deprecated: use MCPServerOAuthLogin.
+//
+//go:fix inline
 func (c *Client) McpServerOauthLogin(ctx context.Context, params protocol.MCPServerOAuthLoginParams) (*protocol.MCPServerOAuthLoginResponse, error) {
 	return c.MCPServerOAuthLogin(ctx, params)
 }
@@ -783,6 +797,8 @@ func (c *Client) MCPServerResourceRead(ctx context.Context, params protocol.MCPR
 // McpServerResourceRead is the former spelling of MCPServerResourceRead.
 //
 // Deprecated: use MCPServerResourceRead.
+//
+//go:fix inline
 func (c *Client) McpServerResourceRead(ctx context.Context, params protocol.MCPResourceReadParams) (*protocol.MCPResourceReadResponse, error) {
 	return c.MCPServerResourceRead(ctx, params)
 }
@@ -799,6 +815,8 @@ func (c *Client) MCPServerToolCall(ctx context.Context, params protocol.MCPServe
 // McpServerToolCall is the former spelling of MCPServerToolCall.
 //
 // Deprecated: use MCPServerToolCall.
+//
+//go:fix inline
 func (c *Client) McpServerToolCall(ctx context.Context, params protocol.MCPServerToolCallParams) (*protocol.MCPServerToolCallResponse, error) {
 	return c.MCPServerToolCall(ctx, params)
 }
@@ -815,6 +833,8 @@ func (c *Client) MCPServerStatusList(ctx context.Context, params protocol.ListMC
 // McpServerStatusList is the former spelling of MCPServerStatusList.
 //
 // Deprecated: use MCPServerStatusList.
+//
+//go:fix inline
 func (c *Client) McpServerStatusList(ctx context.Context, params protocol.ListMCPServerStatusParams) (*protocol.ListMCPServerStatusResponse, error) {
 	return c.MCPServerStatusList(ctx, params)
 }
