@@ -21,7 +21,10 @@ It provides a high-level `codex` client API, streaming turn execution, approval 
 - `internal/codegen/` - code generation implementation invoked by `go generate`.
 - `examples/` - runnable usage examples.
 - `*_test.go` files at root plus `examples_test.go`/`turn_test.go` - automated tests.
-- `README.md` and `doc.go` - user/developer documentation.
+- `README.md` and `doc.go` - getting started and Go package documentation.
+- `docs/` - guides for SDK usage, approvals, and low-level RPC.
+- `UPGRADING.md` - earlier protocol updates and migration examples.
+- `CONTRIBUTING.md` - tests, coverage, and benchmarks.
 
 ## Core Components
 

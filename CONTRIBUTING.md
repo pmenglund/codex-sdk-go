@@ -1,0 +1,48 @@
+# Contributing to the Codex Go SDK
+
+From the repository root, run `go test ./...` to test the SDK and the
+[examples](examples). For the full set of checks, see the
+[quality gates](WORKFLOW.md#quality-gates-validation--success-criteria).
+See [code generation](APP.md#code-generation) before changing generated files.
+
+## Tests and coverage
+
+Run the tests and produce the same raw coverage profile used by CI:
+
+```bash
+go test -covermode=atomic -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out
+```
+
+The published [Codecov report](https://codecov.io/gh/pmenglund/codex-sdk-go)
+measures handwritten implementation code. Its project and patch coverage
+targets are both 80%. The exclusions in [codecov.yml](codecov.yml) are:
+
+- `**/*_gen.go`: generated protocol and RPC source, checked through generator
+  tests and deterministic regeneration.
+- `examples/**/*`: runnable examples and their test helpers.
+- `test/**/*`: credentialed end-to-end tests and shared test support.
+
+Handwritten code in the root package, `rpc`, `protocol/manual_types.go`, and
+`internal/codegen` remains in scope. Excluded examples still have tests in the
+normal suite; credentialed end-to-end tests run in the separate Trusted E2E
+workflow. The raw Go profile includes generated source, examples, and untagged
+test support, so its percentage can differ from Codecov's. Include these
+exclusions when reporting or comparing coverage figures.
+
+### Benchmark turn memory
+
+From the module root, run:
+
+```sh
+go test -run '^$' -bench '^BenchmarkTurnResultMemory$' -benchmem -benchtime=8x -count=3 .
+```
+
+Each workload replays the same short final answer through `Run` and `RunSummary`.
+The delta workloads emit 100 or 10,000 text deltas. The command workloads emit
+one or 32 completed commands with 32 KiB of output each. `B/op` measures total
+allocation during replay and aggregation. `retained-B/result` estimates the
+average live heap per completed result by sampling after garbage collection with
+up to eight results reachable and again after release. The replay queue is sized to hold the full transcript.
+Compare repeated samples on the same toolchain and machine. Process RSS,
+the Codex subprocess, and peak memory during a live turn are outside this measurement.
