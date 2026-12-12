@@ -18,8 +18,8 @@ Under `WORKFLOW.md`, `plans/update-codex-protocol-rust-v0.177.3.md` tracks gener
 - [x] (2026-12-12 18:31Z) Both source generations, CLI comparison, seven CLI integration tests, vet, unit, race and migration tests passed. Vulnerability scans blocked the original Go pins.
 - [x] (2026-12-12 18:35Z) Passed the full Go 1.26.12 updater, Go 1.27.5 vet, unit, race and vulnerability checks, both migration suites and the verified CLI tests. The nine generated files match the official CLI preview byte for byte.
 - [x] (2026-12-12 18:37Z) Architecture, security and QA reviews found no actionable issues. Additional consumer checks verified the exact plan values and full and absent HTTP endpoint round trips on both Go versions.
-- [ ] Merge through the protected pull request.
-- [ ] Check Release, E2E and the annotated tag against the merged commit.
+- [x] (2026-12-12 18:41Z) Merged [PR #49](https://github.com/pmenglund/codex-sdk-go/pull/49) after all three [required checks](https://github.com/pmenglund/codex-sdk-go/actions/runs/49011153779) passed.
+- [x] (2026-12-12 18:44Z) Verified all seven [Release jobs](https://github.com/pmenglund/codex-sdk-go/actions/runs/49011438949), including authenticated E2E and publication. Confirmed the annotated tag points to the tested merge.
 
 ## Surprises & Discoveries
 
@@ -41,7 +41,9 @@ On 2026-12-12 Codex kept `ThreadTurnsListResponse.Data` as `[]Turn` with a schem
 
 ## Outcomes & Retrospective
 
-The official CLI preview passes the turn, metadata, provider policy and MCP endpoint tests. All 17 migration groups first ship in v0.177.3, including 25 automatic fixes and 215 manual mappings. The previous upgrade section moved intact. The 11 upgrade headings are unique, in descending order and linked from the current release. Both patched Go toolchains report no vulnerabilities. The release tag scripts, module consistency check and actionlint passed. Protected publication remains pending.
+GitHub Actions published [v0.177.3](https://github.com/pmenglund/codex-sdk-go/tree/v0.177.3). The annotated tag object `5c4c509144a7d37da32ac68f95afe9bb0a56b47f` resolves to `f6b08105ac0477a65f6f96d608fffb38361e4def`, the PR merge and Release head. The [pinned CLI smoke tests](https://github.com/pmenglund/codex-sdk-go/actions/runs/49011438947) passed on the same commit.
+
+The official CLI preview passed the turn, metadata, provider policy and MCP endpoint tests. All 17 migration groups first shipped in v0.177.3, including 25 automatic fixes and 215 manual mappings. The previous upgrade section moved intact. The 11 upgrade headings are unique, in descending order and linked from the current release. Both patched Go toolchains reported no vulnerabilities. The release tag scripts, module consistency check and actionlint passed.
 
 ## Context and Orientation
 
@@ -84,4 +86,4 @@ The [upstream release](https://github.com/openai/codex/releases/tag/rust-v0.177.
 
 Use the pinned Go 1.26.12 and 1.27.5 toolchains. Check the full `rpc.ClientRequests` and `rpc.ServerRequestHandler` interfaces, generated aliases, method values and callbacks. Preserve package boundaries and existing dependencies.
 
-Created on 2026-12-12 to track the first release with the generated migration guide.
+Completed on 2026-12-12 after verifying publication of the first release with the generated migration guide.
