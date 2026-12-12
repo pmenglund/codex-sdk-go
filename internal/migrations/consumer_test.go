@@ -18,7 +18,7 @@ func TestConsumer(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	mod := fmt.Sprintf("module example.org/consumer\n\ngo 1.26.11\n\nrequire github.com/pmenglund/codex-sdk-go v0.0.0\nreplace github.com/pmenglund/codex-sdk-go => %q\n", filepath.ToSlash(root))
+	mod := fmt.Sprintf("module example.org/consumer\n\ngo 1.26.12\n\nrequire github.com/pmenglund/codex-sdk-go v0.0.0\nreplace github.com/pmenglund/codex-sdk-go => %q\n", filepath.ToSlash(root))
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(mod), 0600); err != nil {
 		t.Fatal(err)
 	}

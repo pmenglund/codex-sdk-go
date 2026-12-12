@@ -2,7 +2,7 @@
   {
     "title": "Forwarding calls",
     "method": "go_fix",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Run the inline pass for direct calls on concrete types. Update method values and interface calls by hand where appropriate. Keep the legacy method on implementations of rpc.ServerRequestHandler while that interface still requires it.",
     "symbols": [
       { "from": "rpc.NewRercordTransport", "to": "rpc.NewRecordTransport" },
@@ -24,7 +24,7 @@
   {
     "title": "Protocol constants",
     "method": "go_fix",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "The new spelling has the same wire value. Check the preview for references that use a renamed import.",
     "symbols": [
       { "from": "protocol.ClientRequestKindConfigMcpServerReload", "to": "protocol.ClientRequestKindConfigMCPServerReload" },
@@ -43,7 +43,7 @@
   {
     "title": "Client and server interfaces",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "For clients, define a local interface with only the methods you call, as shown above. Regenerate mocks if you keep the full interface. For servers, embed rpc.UnimplementedServerRequestHandler and override the requests you handle.",
     "symbols": [
       { "from": "rpc.ClientRequests" },
@@ -53,7 +53,7 @@
   {
     "title": "Approval callbacks",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Set RequestHandler to a *codex.ServerRequestCallbacks with the callbacks you need. Remove ApprovalHandler because setting both is invalid.",
     "symbols": [
       { "from": "codex.Options.ApprovalHandler", "to": "codex.Options.RequestHandler" }
@@ -62,7 +62,7 @@
   {
     "title": "Retry decisions",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Check IsOverloaded, then retry only if the operation is idempotent or protected by an application idempotency key.",
     "symbols": [
       { "from": "codex.IsRetryable", "to": "codex.IsOverloaded" }
@@ -71,7 +71,7 @@
   {
     "title": "Thread startup and turns",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Remove these options from struct literals. The server no longer supports raw events or collaboration mode.",
     "symbols": [
       { "from": "codex.ThreadStartOptions.ExperimentalRawEvents" },
@@ -81,7 +81,7 @@
   {
     "title": "Resume by ID",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Persist the thread ID and set ThreadID. Remove History and Path from resume options, then remove any code that builds a resume history.",
     "symbols": [
       { "from": "codex.ThreadResumeOptions.History", "to": "codex.ThreadResumeOptions.ThreadID" },
@@ -92,7 +92,7 @@
   {
     "title": "Thread responses",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Choose protocol.ThreadStartResponse, protocol.ThreadResumeResponse or protocol.ThreadForkResponse according to the method you called.",
     "symbols": [
       { "from": "protocol.ThreadResponse" }
@@ -101,7 +101,7 @@
   {
     "title": "Thread sections",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Read Thread.Section and filter by SectionID. For unsectioned threads set Unsectioned on the high-level options or pass a pointer to a nil *string in the low-level SectionID field.",
     "symbols": [
       { "from": "codex.ThreadListOptions.IsPinned", "to": "codex.ThreadListOptions.SectionID" },
@@ -112,7 +112,7 @@
   {
     "title": "Move a thread",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Stop sending IsPinned in metadata updates. Call rpc.Client.ThreadSectionMove with the desired section and thread IDs instead.",
     "symbols": [
       { "from": "protocol.ThreadMetadataUpdateParams.IsPinned", "to": "rpc.Client.ThreadSectionMove" },
@@ -124,7 +124,7 @@
   {
     "title": "Separate reviews",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Start a separate thread and pass its ID to review/start for an independent review. Use inline delivery.",
     "symbols": [
       { "from": "protocol.ReviewDeliveryDetached" }
@@ -133,7 +133,7 @@
   {
     "title": "Login credentials",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Supply Amazon Bedrock credentials directly in LoginAccountParams. Drop the old credential source selection.",
     "symbols": [
       { "from": "protocol.AmazonBedrockCredentialSource", "to": "protocol.LoginAccountParams" },
@@ -144,7 +144,7 @@
   {
     "title": "App metadata",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Remove reads and writes of FirstPartyType. The server no longer supplies this field.",
     "symbols": [
       { "from": "protocol.AppMetadata.FirstPartyType" },
@@ -154,7 +154,7 @@
   {
     "title": "Service tiers",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Read the service tier records instead of assuming a list of strings.",
     "symbols": [
       { "from": "protocol.Model.AdditionalSpeedTiers", "to": "protocol.Model.ServiceTiers" }
@@ -163,7 +163,7 @@
   {
     "title": "Realtime voice",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Remove the voice argument when starting a realtime session. Keep local voice preferences separate.",
     "symbols": [
       { "from": "protocol.RealtimeVoice" }
@@ -172,7 +172,7 @@
   {
     "title": "Type spellings",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Use the preferred spelling in type references. If you embed a renamed type, also update field selectors and keyed literals. Review serialization and reflection before renaming embedded fields.",
     "symbols": [
       { "from": "protocol.ListMcpServerStatusParams", "to": "protocol.ListMCPServerStatusParams" },
@@ -215,7 +215,7 @@
   {
     "title": "Generated implementation names",
     "method": "manual",
-    "available_since": "unreleased",
+    "available_since": "v0.177.3",
     "guidance": "Use the public name in ordinary type references. The SDK keeps the original definitions so reflection continues to report the same names. Check selectors and field keys separately if you embed these types.",
     "symbols": [
       { "from": "protocol.SanitizedAccountLoginCompletedNotificationJSON", "to": "protocol.AccountLoginCompletedNotification" },

@@ -29,7 +29,7 @@ const (
 	codexRepoRootEnv             = "CODEX_REPO_ROOT"
 	codexRepoRefEnv              = "CODEX_REPO_REF"
 	opaqueInterfaceInventoryEnv  = "CODEX_PRINT_OPAQUE_INTERFACE_INVENTORY"
-	approvedUnionInventorySHA256 = "decc35fe69f19ebed81245471c106570b11498e588ae4dc8a181b4b994877586"
+	approvedUnionInventorySHA256 = "037d0f4bcdd22b410b3c59168f2c83b5cc90793534379abb93f7b29ab21ffa5d"
 )
 
 var approvedOpaqueInterfaceInventorySHA256 = "f9d434ea723e6fd8e9ed54f7164b845be054e46adaa26627c19fb4779ee9a68c"

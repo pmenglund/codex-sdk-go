@@ -958,6 +958,23 @@ func TestExternalManualStructSchemaCoverageWhenConfigured(t *testing.T) {
 	if err := validateManualStructSchemaCoverage(schemaDir, root); err != nil {
 		t.Fatal(err)
 	}
+
+	// ThreadTurnsListResponse.Data remains []Turn. The list schema now
+	// names its items separately, so ordinary Turn coverage can miss drift.
+	data, err := os.ReadFile(filepath.Join(schemaDir, "codex_app_server_protocol.v2.schemas.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bundle map[string]any
+	if err := json.Unmarshal(data, &bundle); err != nil {
+		t.Fatal(err)
+	}
+	objects := namedSchemaObjects(bundle)
+	items, ok := resolveSchemaReference(bundle, "#/definitions/ThreadTurnsListResponse/properties/data/items")
+	if !ok || items["$ref"] != "#/definitions/ThreadTurnsListTurn" || objects["Turn"] == nil ||
+		!reflect.DeepEqual(objects["Turn"], objects["ThreadTurnsListTurn"]) {
+		t.Fatal("review ThreadTurnsListResponse.Data against the current Turn and list item schemas")
+	}
 }
 
 func TestUnapprovedUnionInventoryFailsClosed(t *testing.T) {

@@ -1,6 +1,6 @@
 module github.com/pmenglund/codex-sdk-go
 
-go 1.26.11
+go 1.26.12
 
 require github.com/atombender/go-jsonschema v0.23.1
 

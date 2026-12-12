@@ -8,7 +8,7 @@ import (
 )
 
 // OtelExporter preserves the mixed string/object OTEL exporter configuration.
-// Stable values are "none", "statsig", or an object keyed by "otlp-http" or
+// Stable values are "none", "statsig", "gateway", or an object keyed by "otlp-http" or
 // "otlp-grpc". Raw JSON retains future exporter shapes and exact numbers.
 type OtelExporter = json.RawMessage
 
@@ -412,6 +412,8 @@ type Turn struct {
 	DurationMs  *int64        `json:"durationMs,omitempty"`
 	// RootTurnID identifies the first turn in this chain of work; older history may omit it.
 	RootTurnID *string `json:"rootTurnId,omitempty"`
+	// ClientTurnID is the caller's opaque identifier, when available.
+	ClientTurnID *string `json:"clientTurnId,omitempty"`
 }
 
 // Thread represents the complete thread summary returned by the app-server.
