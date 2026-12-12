@@ -43,7 +43,7 @@ var _ threadLister = (*rpc.Client)(nil)
 
 ## Forwarding calls
 
-**Automatic** · Unreleased
+**Automatic** · Available since v0.177.3
 
 Run the inline pass for direct calls on concrete types. Update method values and interface calls by hand where appropriate. Keep the legacy method on implementations of rpc.ServerRequestHandler while that interface still requires it.
 
@@ -66,7 +66,7 @@ Run the inline pass for direct calls on concrete types. Update method values and
 
 ## Protocol constants
 
-**Automatic** · Unreleased
+**Automatic** · Available since v0.177.3
 
 The new spelling has the same wire value. Check the preview for references that use a renamed import.
 
@@ -86,7 +86,7 @@ The new spelling has the same wire value. Check the preview for references that 
 
 ## Client and server interfaces
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 For clients, define a local interface with only the methods you call, as shown above. Regenerate mocks if you keep the full interface. For servers, embed rpc.UnimplementedServerRequestHandler and override the requests you handle.
 
@@ -97,7 +97,7 @@ For clients, define a local interface with only the methods you call, as shown a
 
 ## Approval callbacks
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Set RequestHandler to a *codex.ServerRequestCallbacks with the callbacks you need. Remove ApprovalHandler because setting both is invalid.
 
@@ -107,7 +107,7 @@ Set RequestHandler to a *codex.ServerRequestCallbacks with the callbacks you nee
 
 ## Retry decisions
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Check IsOverloaded, then retry only if the operation is idempotent or protected by an application idempotency key.
 
@@ -117,7 +117,7 @@ Check IsOverloaded, then retry only if the operation is idempotent or protected 
 
 ## Thread startup and turns
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Remove these options from struct literals. The server no longer supports raw events or collaboration mode.
 
@@ -128,7 +128,7 @@ Remove these options from struct literals. The server no longer supports raw eve
 
 ## Resume by ID
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Persist the thread ID and set ThreadID. Remove History and Path from resume options, then remove any code that builds a resume history.
 
@@ -140,7 +140,7 @@ Persist the thread ID and set ThreadID. Remove History and Path from resume opti
 
 ## Thread responses
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Choose protocol.ThreadStartResponse, protocol.ThreadResumeResponse or protocol.ThreadForkResponse according to the method you called.
 
@@ -150,7 +150,7 @@ Choose protocol.ThreadStartResponse, protocol.ThreadResumeResponse or protocol.T
 
 ## Thread sections
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Read Thread.Section and filter by SectionID. For unsectioned threads set Unsectioned on the high-level options or pass a pointer to a nil *string in the low-level SectionID field.
 
@@ -162,7 +162,7 @@ Read Thread.Section and filter by SectionID. For unsectioned threads set Unsecti
 
 ## Move a thread
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Stop sending IsPinned in metadata updates. Call rpc.Client.ThreadSectionMove with the desired section and thread IDs instead.
 
@@ -175,7 +175,7 @@ Stop sending IsPinned in metadata updates. Call rpc.Client.ThreadSectionMove wit
 
 ## Separate reviews
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Start a separate thread and pass its ID to review/start for an independent review. Use inline delivery.
 
@@ -185,7 +185,7 @@ Start a separate thread and pass its ID to review/start for an independent revie
 
 ## Login credentials
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Supply Amazon Bedrock credentials directly in LoginAccountParams. Drop the old credential source selection.
 
@@ -197,7 +197,7 @@ Supply Amazon Bedrock credentials directly in LoginAccountParams. Drop the old c
 
 ## App metadata
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Remove reads and writes of FirstPartyType. The server no longer supplies this field.
 
@@ -208,7 +208,7 @@ Remove reads and writes of FirstPartyType. The server no longer supplies this fi
 
 ## Service tiers
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Read the service tier records instead of assuming a list of strings.
 
@@ -218,7 +218,7 @@ Read the service tier records instead of assuming a list of strings.
 
 ## Realtime voice
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Remove the voice argument when starting a realtime session. Keep local voice preferences separate.
 
@@ -228,7 +228,7 @@ Remove the voice argument when starting a realtime session. Keep local voice pre
 
 ## Type spellings
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Use the preferred spelling in type references. If you embed a renamed type, also update field selectors and keyed literals. Review serialization and reflection before renaming embedded fields.
 
@@ -272,7 +272,7 @@ Use the preferred spelling in type references. If you embed a renamed type, also
 
 ## Generated implementation names
 
-**Manual** · Unreleased
+**Manual** · Available since v0.177.3
 
 Use the public name in ordinary type references. The SDK keeps the original definitions so reflection continues to report the same names. Check selectors and field keys separately if you embed these types.
 

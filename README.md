@@ -9,8 +9,8 @@ over JSON-RPC on standard input and output.
 
 ## Requirements
 
-- Go 1.26.11 or newer. If you use Go 1.27, use 1.27.4 or newer.
-- Codex CLI 0.175.x on your `PATH`, signed in and ready to use. Check the
+- Go 1.26.12 or newer. If you use Go 1.27, use 1.27.5 or newer.
+- Codex CLI 0.177.x on your `PATH`, signed in and ready to use. Check the
   version with `codex --version`. The SDK checks the
   [major and minor versions](docs/usage.md#codex-cli-compatibility) at startup.
 
@@ -91,18 +91,23 @@ replace `quickstart` with another example directory.
 - [Go API reference](https://pkg.go.dev/github.com/pmenglund/codex-sdk-go) lists exported types and methods.
 - [Contributing](CONTRIBUTING.md) explains how to run tests, measure coverage, and benchmark memory use.
 
-## Updating to protocol 0.175.0
+## Updating to protocol 0.177.3
 
-`AccountRateLimitsReadWithParams` accepts a `ThreadID` to read limits from the
-thread's provider. Calling `AccountRateLimitsRead` still uses the default
-provider. Spend amounts are decimal strings, and a limit can be `"unlimited"`.
-A nil `SpendControlLimitSnapshot.Unit` means credits. A nil
-`ConfigRequirements.AllowLocal` means local sessions are allowed.
+Use Codex CLI 0.177.x. Update Go to at least 1.26.12 on the 1.26 series
+or 1.27.5 on the 1.27 series for standard library security fixes.
 
-Notification handlers with an exhaustive switch should handle
-`thread/sample/textDelta`. Its `ThreadSampleTextDeltaNotification` carries
-provisional text and the original string or integer request ID as
-`json.RawMessage`.
+Existing RPC methods and handler interfaces keep their signatures.
+If you construct `protocol.Turn`, `protocol.ConfigRequirements`
+or `protocol.MCPServerStatus` with positional literals, switch to named fields
+before upgrading. These structs gained fields.
+
+- `Turn.ClientTurnID` is the optional caller-supplied ID. Keep using `Turn.ID`
+  for server operations. Turn lists still return `[]protocol.Turn`.
+- A nil `ConfigRequirements.AllowedModelProviders` means no list was supplied.
+  A non-nil pointer to an empty list means no provider is permitted.
+- `MCPServerStatus.HTTPURL` can include sensitive paths and query parameters.
+  Use `HTTPOrigin` when you only need the scheme, host and port.
+- Account plan switches should handle `hc_consumption`, `law` and `finserv`.
 
 For earlier releases and migration examples, see [Upgrading](UPGRADING.md).
 For `go fix` commands and manual replacements, see [Migrate deprecated APIs](MIGRATIONS.md).

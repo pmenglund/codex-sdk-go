@@ -1,6 +1,6 @@
 # Upgrading the Codex Go SDK
 
-The [README](README.md#updating-to-protocol-01750) covers the latest update.
+The [README](README.md#updating-to-protocol-01773) covers the latest update.
 If you skipped releases, read the sections after your installed version
 from oldest to newest. Each section describes the SDK at that release.
 Use the [API migration guide](MIGRATIONS.md) to preview automatic edits
@@ -9,6 +9,19 @@ and find the remaining manual steps.
 `protocol.GeneratedCodexVersion` identifies the upstream wire schema.
 The Go module tag identifies the SDK release. Check
 [CLI compatibility](docs/usage.md#codex-cli-compatibility) before upgrading.
+
+## Updating to protocol 0.175.0
+
+`AccountRateLimitsReadWithParams` accepts a `ThreadID` to read limits from the
+thread's provider. Calling `AccountRateLimitsRead` still uses the default
+provider. Spend amounts are decimal strings, and a limit can be `"unlimited"`.
+A nil `SpendControlLimitSnapshot.Unit` means credits. A nil
+`ConfigRequirements.AllowLocal` means local sessions are allowed.
+
+Notification handlers with an exhaustive switch should handle
+`thread/sample/textDelta`. Its `ThreadSampleTextDeltaNotification` carries
+provisional text and the original string or integer request ID as
+`json.RawMessage`.
 
 ## Updating to protocol 0.174.0
 
