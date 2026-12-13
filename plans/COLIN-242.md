@@ -18,8 +18,9 @@ A maintainer can check for an update without touching the SDK, review changes wi
 - [x] (2026-12-13 02:33Z) Route main builds once, gate publication, record evidence and verify protections.
 - [x] (2026-12-13 02:39Z) Update maintainer guidance, run both local toolchains and complete QA, security and SRE review.
 - [x] (2026-12-13 02:45Z) Cover updater reruns, verify Codecov verdicts and existing tag evidence, and repeat the full rehearsal after corrections.
+- [x] (2026-12-13 02:50Z) Open [PR #51](https://github.com/pmenglund/codex-sdk-go/pull/51), require both verified Codecov checks on main, confirm enforcement and retest generator failure paths.
 
-Track the protected PR, one-time required check update and hosted results on COLIN-242. The protected merge itself must leave the SDK version unchanged.
+Track the final protected merge and hosted results on COLIN-242. The protected merge itself must leave the SDK version unchanged.
 
 ## Surprises & Discoveries
 
@@ -28,6 +29,8 @@ The upstream stable JSON directory matched the precomputed bundle and official C
 The last three PRs reported Codecov via either commit statuses or checks. The Codecov app ID on the latest PR was 254. Only the two Go jobs and coverage upload were required.
 
 The offline fixture reproduced a version override leaving a pending migration on the old candidate. Preparation now updates unpublished entries while preserving published versions. Deliberately stale generated output in a disposable clone failed verification as expected.
+
+The first [PR run](https://github.com/pmenglund/codex-sdk-go/actions/runs/49058103296) passed both Go checks and uploaded coverage successfully. Codecov reported 85.1% project coverage and 79.3% patch coverage, below the 80% patch target. After adding both checks from app 254, GitHub listed the failing patch as required. The maintainer preflight confirmed the other protections were intact. Tests for malformed adapters, changed field defaults, failed upstream checkout and unavailable preview directories raised local codegen statement coverage to 92.7%. Both local compiler suites passed again.
 
 ## Decision Log
 
@@ -87,3 +90,5 @@ Created after checking the released baseline and validating the direct-schema pr
 Updated after the first successful isolated end-to-end rehearsal to record its upstream version and boundaries.
 
 Updated after review to record the retry fixes, release gates, test results and remaining hosted verification.
+
+Updated after the first PR checks to document the live protection change and regression coverage.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -143,9 +144,49 @@ func TestReviewReleaseIsDiagnostic(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(sdk, "protocol/types_gen.go")); err != nil || string(b) != "invalid untouched generated file" {
 		t.Fatal("preview overwrote SDK output")
 	}
+	t.Setenv("CODEX_PRINT_UNION_INVENTORY", "1")
 	if err := runGenerator(nil, &out); err == nil || !strings.Contains(err.Error(), "schema union inventory changed") {
 		t.Fatal("preview approved inventory")
 	}
+
+	// A partial preview is unsafe to interpret as an empty API delta.
+	for _, tc := range []struct {
+		name, root, file, data, want string
+	}{
+		{"malformed published API", base, "rpc/old.go", "bad", "old.go"},
+		{"malformed local adapter", sdk, "adapter_new.go", "bad", "adapter_new.go"},
+		{"changed protocol default", schemas, "ConfigRequirements.json", `{"title":"ConfigRequirements","properties":{"allowLocal":{"type":"boolean","default":false}}}`, "ConfigRequirements.allowLocal"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.WriteFile(filepath.Join(tc.root, tc.file), []byte(tc.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Remove(filepath.Join(tc.root, tc.file)); err != nil {
+					t.Fatal(err)
+				}
+			})
+			var report bytes.Buffer
+			err := runGenerator([]string{"-review", base}, &report)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(report.String(), "Exported Go declarations") {
+				t.Fatalf("invalid release preview: %v\n%s", err, report.String())
+			}
+		})
+	}
+	t.Run("unavailable preview directory", func(t *testing.T) {
+		t.Setenv("TMPDIR", filepath.Join(sdk, "missing"))
+		if err := reviewRelease(&out, base, sdk, schemas, testCodexCommit, testCodexVersion); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected a preview creation error: %v", err)
+		}
+	})
+	t.Run("missing adapter package", func(t *testing.T) {
+		if err := os.Remove(filepath.Join(sdk, "rpc")); err != nil {
+			t.Fatal(err)
+		}
+		if err := runGenerator([]string{"-review", base}, &out); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("missing SDK package: %v", err)
+		}
+	})
 }
 
 // TestExternalReproductionWhenConfigured starts from an empty output directory.
@@ -235,6 +276,9 @@ func TestReviewRejectsIncompleteInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	report("decode union inventory")
+	if err := validateUnionInventory(next); err == nil || !strings.Contains(err.Error(), "decode union inventory") {
+		t.Fatalf("strict generation accepted malformed inventory: %v", err)
+	}
 	if _, err := publicDeclarations(sdk); err == nil {
 		t.Fatal("accepted missing public package")
 	}
@@ -263,6 +307,19 @@ func TestGenerationRejectsIncompleteSource(t *testing.T) {
 	}
 	oldGit := gitCombinedOutput
 	t.Cleanup(func() { gitCombinedOutput = oldGit })
+	t.Run("missing pinned reference", func(t *testing.T) {
+		t.Setenv(codexRepoRefEnv, "missing")
+		gitCombinedOutput = func(...string) ([]byte, error) { return nil, errors.New("unknown upstream ref") }
+		if err := runGenerator(nil, &out); err == nil || !strings.Contains(err.Error(), "create codex worktree") {
+			t.Fatalf("fell back to the wrong checkout: %v", err)
+		}
+	})
+	t.Run("unavailable scratch directory", func(t *testing.T) {
+		t.Setenv("TMPDIR", filepath.Join(root, "missing"))
+		if err := runGenerator(nil, &out); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected a workspace creation error: %v", err)
+		}
+	})
 	gitCombinedOutput = func(...string) ([]byte, error) { return nil, nil }
 	check("empty hash")
 	gitCombinedOutput = func(...string) ([]byte, error) { return []byte(testCodexCommit), nil }
