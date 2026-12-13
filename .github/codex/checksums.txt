@@ -1,4 +1,4 @@
-f6b0aa9a547a3e51c160103e7bc75d5070842e8986d9b134b52d25ee4b70ba34  codex-aarch64-apple-darwin.tar.gz
-88db59695c8cf9637ae9ac9978e037d969d11c1d862f7e26847af44803746080  codex-aarch64-unknown-linux-musl.tar.gz
-01a5ec94887b2ae908799de10a68f9f7e5555e725a970e7b255f3eb74adcbef4  codex-x86_64-apple-darwin.tar.gz
-bd983f2a0525cef736287e86eccc741b51867252eea891ecc2967ad6c83e191a  codex-x86_64-unknown-linux-musl.tar.gz
+3e43ec65bf306ff632639c68dda3be8569abae488898e5ac32fd33ddaf0338f1  codex-aarch64-apple-darwin.tar.gz
+191243322a421a9d6004051abae7258438566b726ac748d91a10c6aaf01bfeff  codex-aarch64-unknown-linux-musl.tar.gz
+9e1e400b020b294c79b3b4ea9a29a7c55a87c7ad6a8d242cbda2ecb9a51a139d  codex-x86_64-apple-darwin.tar.gz
+ce7f935d57c42f85e579062da33705e99bd1f88dd174d2abd866db077e63d22c  codex-x86_64-unknown-linux-musl.tar.gz

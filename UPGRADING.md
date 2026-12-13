@@ -1,6 +1,6 @@
 # Upgrading the Codex Go SDK
 
-The [README](README.md#updating-to-protocol-01773) covers the latest update.
+The [README](README.md#updating-to-protocol-01774) covers the latest update.
 If you skipped releases, read the sections after your installed version
 from oldest to newest. Each section describes the SDK at that release.
 Use the [API migration guide](MIGRATIONS.md) to preview automatic edits
@@ -9,6 +9,24 @@ and find the remaining manual steps.
 `protocol.GeneratedCodexVersion` identifies the upstream wire schema.
 The Go module tag identifies the SDK release. Check
 [CLI compatibility](docs/usage.md#codex-cli-compatibility) before upgrading.
+
+## Updating to protocol 0.177.3
+
+Use Codex CLI 0.177.x. Update Go to at least 1.26.12 on the 1.26 series
+or 1.27.5 on the 1.27 series for standard library security fixes.
+
+Existing RPC methods and handler interfaces keep their signatures.
+If you construct `protocol.Turn`, `protocol.ConfigRequirements`
+or `protocol.MCPServerStatus` with positional literals, switch to named fields
+before upgrading. These structs gained fields.
+
+- `Turn.ClientTurnID` is the optional caller-supplied ID. Keep using `Turn.ID`
+  for server operations. Turn lists still return `[]protocol.Turn`.
+- A nil `ConfigRequirements.AllowedModelProviders` means no list was supplied.
+  A non-nil pointer to an empty list means no provider is permitted.
+- `MCPServerStatus.HTTPURL` can include sensitive paths and query parameters.
+  Use `HTTPOrigin` when you only need the scheme, host and port.
+- Account plan switches should handle `hc_consumption`, `law` and `finserv`.
 
 ## Updating to protocol 0.175.0
 
