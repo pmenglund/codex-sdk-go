@@ -10,7 +10,7 @@ It provides a high-level `codex` client API, streaming turn execution, approval 
 ## System Boundaries
 
 - Primary runtime(s): Go 1.26.12+ (1.27.5+ when using Go 1.27) and the `codex` CLI process (spawned and managed by the SDK).
-- External services: Local `codex app-server` over JSON-RPC (stdio transport); local `openai/codex` checkout for schema export during codegen.
+- External services: Local `codex app-server` over JSON-RPC (stdio transport); verified openai/codex checkout for stable schemas during code generation.
 - Data stores: No persistent datastore in this repo; generated artifacts are checked into source control.
 
 ## Repository Layout
@@ -71,12 +71,14 @@ If `$CODEX_REPO_REF` is set, generation runs from a temporary detached git
 worktree at that ref. Fetch the desired tag or ref in the Codex checkout before
 running generation.
 
-This runs:
+The generator reads `codex-rs/app-server-protocol/schema/json` directly. It uses
+the workspace version in `codex-rs/Cargo.toml` and records the source commit.
+No Rust build is required. The updater computes the SHA-256 digest of the
+relative paths and file contents in `.github/codex/schema.sha256`. The official
+checksum-verified binary exports its own stable tree during verification. Its
+digest and every regenerated Go file must match the candidate.
 
-- `cargo run -p codex-cli --bin codex -- app-server generate-json-schema`
-- `go-jsonschema` (via `internal/codegen`)
-
-The generator needs a checkout of `openai/codex` to export schemas.
+The generator needs a checkout of `openai/codex` to read schemas.
 It resolves that checkout in this order:
 
 - `$CODEX_REPO_ROOT` (if set)
@@ -85,7 +87,7 @@ It resolves that checkout in this order:
 Generated files include a header line with the exact codex commit hash used.
 Generated files are checked in under `protocol` and `rpc`.
 Every generated Go file is formatted before it is written. The repository-owned
-update skill runs generation twice and rejects a second diff. Discriminated
+update skill regenerates twice in empty directories and checks both against the prepared SDK. Discriminated
 unions are rendered as raw-preserving wrapper types; any remaining
 `interface{}` output must be present in a reviewed generator allowlist.
 

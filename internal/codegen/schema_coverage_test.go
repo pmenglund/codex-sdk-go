@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -135,40 +134,6 @@ func TestCodexPackageVersionFromManifest(t *testing.T) {
 		} else if err != nil || got != tt.want {
 			t.Fatalf("version=%q err=%v", got, err)
 		}
-	}
-}
-
-func TestExportSchemasRunsCLIAndPropagatesFailure(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("fake cargo fixture requires a POSIX shell")
-	}
-	root := t.TempDir()
-	cli := filepath.Join(root, "codex-rs", "cli")
-	if err := os.MkdirAll(cli, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cli, "Cargo.toml"), []byte("[package]\nname = \"codex-cli\"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	output := t.TempDir()
-	script := "#!/bin/sh\n[ \"$1 $2 $3 $4 $5 $6 $7 $8 $9\" = \"run -p codex-cli --bin codex -- app-server generate-json-schema --out\" ] || exit 13\nprintf '%s' \"$PWD\" > \"${10}/working-dir\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "cargo"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := exportSchemas(root, output); err != nil {
-		t.Fatal(err)
-	}
-	cwd, err := os.ReadFile(filepath.Join(output, "working-dir"))
-	if err != nil || string(cwd) != filepath.Join(root, "codex-rs") {
-		t.Fatalf("export working directory=%q err=%v", cwd, err)
-	}
-	if err := os.WriteFile(filepath.Join(bin, "cargo"), []byte("#!/bin/sh\nexit 23\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := exportSchemas(root, output); err == nil || !strings.Contains(err.Error(), "exit status 23") {
-		t.Fatalf("CLI failure: %v", err)
 	}
 }
 

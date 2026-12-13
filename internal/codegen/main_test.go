@@ -1518,40 +1518,6 @@ func TestGenerateRPCStubsErrors(t *testing.T) {
 	}
 }
 
-func TestExportSchemasError(t *testing.T) {
-	dir := t.TempDir()
-	if err := exportSchemas(dir, filepath.Join(dir, "out")); err == nil {
-		t.Fatalf("expected exportSchemas error")
-	}
-}
-
-func TestSchemaExportCommandUsesCodexCLI(t *testing.T) {
-	codexRoot := t.TempDir()
-	codexRSRoot := filepath.Join(codexRoot, "codex-rs")
-	if err := os.MkdirAll(filepath.Join(codexRSRoot, "cli"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(codexRSRoot, "cli", "Cargo.toml"), []byte("[package]\nname = \"codex-cli\"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	outDir := filepath.Join(t.TempDir(), "schemas")
-
-	cmd, err := schemaExportCommand(codexRoot, outDir)
-	if err != nil {
-		t.Fatalf("schemaExportCommand error: %v", err)
-	}
-	wantArgs := []string{
-		"cargo", "run", "-p", "codex-cli", "--bin", "codex", "--",
-		"app-server", "generate-json-schema", "--out", outDir,
-	}
-	if !reflect.DeepEqual(cmd.Args, wantArgs) {
-		t.Fatalf("schema exporter args = %#v, want %#v", cmd.Args, wantArgs)
-	}
-	if cmd.Dir != codexRSRoot {
-		t.Fatalf("schema exporter dir = %q, want %q", cmd.Dir, codexRSRoot)
-	}
-}
-
 func writeJSON(t *testing.T, path string, payload any) {
 	t.Helper()
 	data, err := json.Marshal(payload)

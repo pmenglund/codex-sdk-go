@@ -5,10 +5,10 @@ concurrency:
   cancel-in-progress: false
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/sdk-version
+  workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       candidate_sha:
@@ -31,8 +31,12 @@ jobs:
         env:
           CANDIDATE_SHA_INPUT: ${{ inputs.candidate_sha }}
         run: |
-          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+          if [[ "$GITHUB_REF" != refs/heads/main || "$GITHUB_REF_PROTECTED" != true ]]; then
             echo "Release must run from main." >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != push && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo "Release requires a protected push or manual retry." >&2
             exit 1
           fi
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && -z "$CANDIDATE_SHA_INPUT" ]]; then
@@ -54,7 +58,13 @@ jobs:
       - name: Resolve and validate SDK release tag
         id: release
         shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            route="$(.github/scripts/main-routing.sh "$BEFORE" "$GITHUB_SHA")"
+            grep -qx 'release=true' <<< "$route" || { echo "SDK version unchanged" >&2; exit 1; }
+          fi
           git fetch origin main --no-tags
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "Release candidate $(git rev-parse HEAD) is not on protected main." >&2
@@ -81,13 +91,21 @@ jobs:
     needs: validate-release
     permissions:
       contents: read
+      checks: read
+      statuses: read
       id-token: write
     uses: ./.github/workflows/tests.yml
     with:
       candidate_sha: ${{ needs.validate-release.outputs.candidate_sha }}
 
+  smoke:
+    needs: validate-release
+    uses: ./.github/workflows/runtime-smoke.yml
+    with:
+      candidate_sha: ${{ needs.validate-release.outputs.candidate_sha }}
+
   e2e:
-    needs: [validate-release, quality]
+    needs: [validate-release, quality, smoke]
     permissions:
       contents: read
     uses: ./.github/workflows/e2e.yml
@@ -98,7 +116,7 @@ jobs:
 
   publish-tag:
     name: Publish ${{ needs.validate-release.outputs.tag }}
-    needs: [validate-release, quality, e2e]
+    needs: [validate-release, quality, smoke, e2e]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -131,13 +149,18 @@ jobs:
           REQUESTED_TAG: ${{ needs.validate-release.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          .github/scripts/verify-release-settings.sh --public-tag-rules
           tag_state="$(.github/scripts/release-tag-state.sh "$REQUESTED_TAG" HEAD)"
           if [[ "$tag_state" == "absent" ]]; then
             git config user.name github-actions[bot]
             git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-            git tag -a "$REQUESTED_TAG" -m "Release ${REQUESTED_TAG}"
+            .github/scripts/release-evidence.sh "$REQUESTED_TAG" > "$RUNNER_TEMP/evidence.md"
+            git tag -a "$REQUESTED_TAG" -F "$RUNNER_TEMP/evidence.md"
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "refs/tags/${REQUESTED_TAG}"
           fi
+
+          git tag -l --format='%(contents)' "$REQUESTED_TAG" |
+            .github/scripts/release-evidence.sh "$REQUESTED_TAG" --verify
 
           remote_refs="$(git ls-remote origin "refs/tags/${REQUESTED_TAG}" "refs/tags/${REQUESTED_TAG}^{}")"
           remote_tag_object="$(awk '$2 !~ /\^\{\}$/ { print $1 }' <<< "$remote_refs")"
@@ -151,3 +174,9 @@ jobs:
             exit 1
           fi
           echo "${REQUESTED_TAG} is published at $(git rev-parse HEAD)."
+          {
+            echo "## Verified publication"
+            git tag -l --format='%(contents)' "$REQUESTED_TAG"
+            echo "- Remote annotated tag object: \`${remote_tag_object}\`"
+            echo "- Verified commit: \`${remote_commit}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

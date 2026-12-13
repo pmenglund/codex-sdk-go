@@ -150,7 +150,7 @@ assert_updater_failure() {
   : > "$FAKE_GO_LOG"
   rm -f "$FAKE_CARGO_LOG"
   if CODEX_REPO_ROOT="$checkout" UPSTREAM_OVERRIDE="$upstream" TMPDIR="$temp_dir/updater-tmp" PATH="$temp_dir/git-wrapper:$PATH" \
-    bash "$updater" --allow-dirty >"$output" 2>&1; then
+    bash "$updater" prepare --allow-dirty >"$output" 2>&1; then
     echo "updater unexpectedly succeeded for $label" >&2
     failures=$((failures + 1))
   elif [[ "$(cat "$output")" != *"$expected_error"* ]]; then
@@ -162,11 +162,23 @@ assert_updater_failure() {
     echo "updater reached generation or Cargo after $label failure" >&2
     failures=$((failures + 1))
   fi
-  if [[ -n "$(git -C "$checkout" for-each-ref --format='%(refname)' refs/codex-sdk-go/updater)" || -n "$(ls -A "$temp_dir/updater-tmp")" ]]; then
+  if [[ -n "$(git -C "$checkout" for-each-ref --format='%(refname)' refs/codex-sdk-go/updater)" || -n "$(find "$temp_dir/updater-tmp" -name 'codex-sdk-go-upstream.*')" ]]; then
     echo "updater left a temporary ref or worktree after $label failure" >&2
     failures=$((failures + 1))
   fi
 }
+
+before="$(git status --porcelain)"
+CODEX_REPO_ROOT="$checkout" UPSTREAM_OVERRIDE="$remote" PATH="$temp_dir/git-wrapper:$PATH" \
+  bash "$updater" check --expect "$annotated_commit" > "$temp_dir/check.log"
+grep -Fq "Protocol update available" "$temp_dir/check.log"
+[[ "$(git status --porcelain)" == "$before" && ! -e "$FAKE_CARGO_LOG" ]]
+if CODEX_REPO_ROOT="$checkout" UPSTREAM_OVERRIDE="$remote" PATH="$temp_dir/git-wrapper:$PATH" \
+  bash "$updater" check --expect "$lightweight_commit" >"$temp_dir/drift.log" 2>&1; then
+  echo "accepted target drift" >&2
+  exit 1
+fi
+grep -Fq "Upstream changed" "$temp_dir/drift.log"
 
 assert_updater_failure no-stable "$temp_dir/no-stable.git" 'no stable rust-vMAJOR.MINOR.PATCH tags'
 assert_updater_failure unreachable "$temp_dir/missing.git" 'cannot list upstream Codex tags'

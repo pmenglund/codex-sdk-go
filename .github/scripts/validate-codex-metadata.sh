@@ -9,6 +9,11 @@ sdk_root="${1:-$(git rev-parse --show-toplevel)}"
 version_file="${sdk_root}/.github/codex/version"
 checksums_file="${sdk_root}/.github/codex/checksums.txt"
 metadata_file="${sdk_root}/protocol/metadata_gen.go"
+schema_digest="$(<"${sdk_root}/.github/codex/schema.sha256")"
+if [[ ! "$schema_digest" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Invalid stable Codex schema SHA-256." >&2
+  exit 1
+fi
 
 cli_version="$(tr -d '[:space:]' < "$version_file")"
 generated_version="$(sed -n 's/^const GeneratedCodexVersion = "\([0-9.]*\)"/\1/p' "$metadata_file")"

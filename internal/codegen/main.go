@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"go/ast"
 	"go/format"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,90 +37,79 @@ const (
 var approvedOpaqueInterfaceInventorySHA256 = "f9d434ea723e6fd8e9ed54f7164b845be054e46adaa26627c19fb4779ee9a68c"
 
 func main() {
-	sdkRoot, err := repoRoot()
-	if err != nil {
-		fatal(err)
-	}
-	codexRoot, err := codexRepoRoot(sdkRoot)
-	if err != nil {
-		fatal(err)
-	}
-
-	tempDir, err := os.MkdirTemp("", "codex-schema-go-sdk-")
-	if err != nil {
-		fatal(err)
-	}
-	defer func() {
-		_ = os.RemoveAll(tempDir)
-	}()
-
-	schemaDir := filepath.Join(tempDir, "schemas")
-	if err := os.MkdirAll(schemaDir, 0o755); err != nil {
-		fatal(err)
-	}
-
-	codexSourceRoot, cleanupCodexSource, err := codexSourceForGeneration(codexRoot, tempDir)
-	if err != nil {
-		fatal(err)
-	}
-	defer cleanupCodexSource()
-
-	codexCommit, err := codexCommitHash(codexSourceRoot)
-	if err != nil {
-		fatal(err)
-	}
-
-	codexVersion, err := codexPackageVersion(codexSourceRoot)
-	if err != nil {
-		fatal(err)
-	}
-
-	if err := exportSchemas(codexSourceRoot, schemaDir); err != nil {
-		fatal(err)
-	}
-	if err := validateUnionInventory(schemaDir); err != nil {
-		fatal(err)
-	}
-	if _, err := collectDiscriminatedUnions(schemaDir, true); err != nil {
-		fatal(err)
-	}
-	if err := generateProtocolTypes(schemaDir, sdkRoot, codexCommit, codexVersion); err != nil {
-		fatal(err)
-	}
-
-	if err := generateRPCStubs(schemaDir, sdkRoot, codexCommit); err != nil {
+	if err := runGenerator(os.Args[1:], os.Stdout); err != nil {
 		fatal(err)
 	}
 }
 
-func exportSchemas(codexRoot, outDir string) error {
-	cmd, err := schemaExportCommand(codexRoot, outDir)
+func runGenerator(args []string, out io.Writer) error {
+	opts := flag.NewFlagSet("codegen", flag.ContinueOnError)
+	digestDir := opts.String("schema-digest", "", "hash a stable schema tree and exit")
+	review := opts.String("review", "", "compare with an unpacked SDK release and its schemas without writing SDK output")
+	if err := opts.Parse(args); err != nil {
+		return err
+	}
+	if opts.NArg() != 0 || (*review != "" && *digestDir != "") {
+		return errors.New("expected at most one of -schema-digest DIR or -review BASE")
+	}
+	if *digestDir != "" {
+		digest, err := schemaDigest(*digestDir)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(out, digest)
+		return err
+	}
+	sdkRoot, err := repoRoot()
 	if err != nil {
 		return err
 	}
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("export Codex app-server schemas: %w", err)
+	codexRoot, err := codexRepoRoot(sdkRoot)
+	if err != nil {
+		return err
 	}
-	return nil
-}
-
-func schemaExportCommand(codexRoot, outDir string) (*exec.Cmd, error) {
-	codexRSRoot := filepath.Join(codexRoot, "codex-rs")
-	cliManifest := filepath.Join(codexRSRoot, "cli", "Cargo.toml")
-	if !exists(cliManifest) {
-		return nil, fmt.Errorf("codex CLI manifest not found at %s", cliManifest)
+	tempDir, err := os.MkdirTemp("", "codex-schema-go-sdk-")
+	if err != nil {
+		return err
 	}
-	cmd := exec.Command(
-		"cargo", "run", "-p", "codex-cli", "--bin", "codex", "--",
-		"app-server", "generate-json-schema", "--out", outDir,
-	)
-	cmd.Dir = codexRSRoot
-	return cmd, nil
+	defer os.RemoveAll(tempDir)
+	source, cleanup, err := codexSourceForGeneration(codexRoot, tempDir)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	commit, err := codexCommitHash(source)
+	if err != nil {
+		return err
+	}
+	version, err := codexPackageVersion(source)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(source, "codex-rs", "app-server-protocol", "schema", "json")
+	if _, err := schemaDigest(dir); err != nil {
+		return err
+	}
+	if *review != "" {
+		return reviewRelease(out, *review, sdkRoot, dir, commit, version)
+	}
+	if err := validateUnionInventory(dir); err != nil {
+		return err
+	}
+	if _, err := collectDiscriminatedUnions(dir, true); err != nil {
+		return err
+	}
+	if err := generateProtocolTypes(dir, sdkRoot, commit, version); err != nil {
+		return err
+	}
+	return generateRPCStubs(dir, sdkRoot, commit)
 }
 
 func generateProtocolTypes(schemaDir, repoRoot, codexCommit, codexVersion string) error {
+	return renderProtocol(schemaDir, repoRoot, codexCommit, codexVersion, validateOpaqueGeneratedInterfaces)
+}
+
+func renderProtocol(schemaDir, repoRoot, codexCommit, codexVersion string, checkOpaque func(map[string][]byte) error) error {
 	cfg := generator.Config{
 		DefaultPackageName: "protocol",
 		DefaultOutputName:  "types_gen.go",
@@ -181,7 +172,7 @@ func generateProtocolTypes(schemaDir, repoRoot, codexCommit, codexVersion string
 	for name, src := range sources {
 		sources[name] = filterManualTypeDeclarations(src, manualTypes)
 	}
-	if err := validateOpaqueGeneratedInterfaces(sources); err != nil {
+	if err := checkOpaque(sources); err != nil {
 		return err
 	}
 
@@ -2156,20 +2147,20 @@ func findSchemaFiles(schemaDir string) ([]string, error) {
 	return files, nil
 }
 
-func validateUnionInventory(schemaDir string) error {
+func unionInventory(schemaDir string) ([]string, error) {
 	files, err := findSchemaFiles(schemaDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	unique := make(map[string]struct{})
 	for _, file := range files {
 		data, readErr := os.ReadFile(file)
 		if readErr != nil {
-			return readErr
+			return nil, readErr
 		}
 		var node any
 		if err := json.Unmarshal(data, &node); err != nil {
-			return fmt.Errorf("decode union inventory from %s: %w", file, err)
+			return nil, fmt.Errorf("decode union inventory from %s: %w", file, err)
 		}
 		collectUnionSchemas(node, unique)
 	}
@@ -2178,6 +2169,14 @@ func validateUnionInventory(schemaDir string) error {
 		items = append(items, item)
 	}
 	sort.Strings(items)
+	return items, nil
+}
+
+func validateUnionInventory(schemaDir string) error {
+	items, err := unionInventory(schemaDir)
+	if err != nil {
+		return err
+	}
 	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(items, "\n"))))
 	if os.Getenv("CODEX_PRINT_UNION_INVENTORY") == "1" {
 		fmt.Fprintf(os.Stderr, "union inventory sha256 %s (%d unique schemas)\n", digest, len(items))

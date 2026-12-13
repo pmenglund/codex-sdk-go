@@ -1,8 +1,6 @@
 name: Quality
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_call:
     inputs:
@@ -55,14 +53,7 @@ jobs:
       - name: Test verified Codex installer
         run: |
           .github/scripts/validate-codex-metadata.sh
-          .github/scripts/test-validate-codex-metadata.sh
-          .github/scripts/test-install-codex-cli.sh
-          .github/scripts/test-validate-release-tag.sh
-          .github/scripts/test-sdk-release-tag.sh
-          .github/scripts/test-release-tag-state.sh
-          .github/scripts/test-validate-sdk-version-transition.sh
-          .github/scripts/test-content-manifest.sh
-          .github/scripts/test-update-codex-protocol-source.sh
+          for fixture in .github/scripts/test-*.sh; do bash "$fixture"; done
 
       - name: Validate SDK version transition
         if: github.event_name == 'pull_request'
@@ -130,6 +121,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      checks: read
+      statuses: read
       id-token: write
     steps:
       - name: Checkout
@@ -147,9 +140,18 @@ jobs:
       - name: Publish coverage report
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
+          override_commit: ${{ inputs.candidate_sha }}
           files: ./coverage.out
           disable_search: true
           fail_ci_if_error: true
           flags: unit
           use_oidc: true
           version: v11.3.1
+
+      - name: Require both Codecov verdicts for this release
+        if: inputs.candidate_sha != ''
+        timeout-minutes: 6
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: .github/scripts/wait-release-coverage.sh "$CANDIDATE_SHA"
