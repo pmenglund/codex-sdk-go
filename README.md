@@ -91,23 +91,13 @@ replace `quickstart` with another example directory.
 - [Go API reference](https://pkg.go.dev/github.com/pmenglund/codex-sdk-go) lists exported types and methods.
 - [Contributing](CONTRIBUTING.md) explains how to run tests, measure coverage, and benchmark memory use.
 
-## Updating to protocol 0.177.3
+## Updating to protocol 0.177.4
 
-Use Codex CLI 0.177.x. Update Go to at least 1.26.12 on the 1.26 series
-or 1.27.5 on the 1.27 series for standard library security fixes.
+No Go code changes are needed when upgrading from v0.177.3. The stable
+JSON schemas and RPC signatures are unchanged.
 
-Existing RPC methods and handler interfaces keep their signatures.
-If you construct `protocol.Turn`, `protocol.ConfigRequirements`
-or `protocol.MCPServerStatus` with positional literals, switch to named fields
-before upgrading. These structs gained fields.
-
-- `Turn.ClientTurnID` is the optional caller-supplied ID. Keep using `Turn.ID`
-  for server operations. Turn lists still return `[]protocol.Turn`.
-- A nil `ConfigRequirements.AllowedModelProviders` means no list was supplied.
-  A non-nil pointer to an empty list means no provider is permitted.
-- `MCPServerStatus.HTTPURL` can include sensitive paths and query parameters.
-  Use `HTTPOrigin` when you only need the scheme, host and port.
-- Account plan switches should handle `hc_consumption`, `law` and `finserv`.
+The SDK supports Codex CLI 0.177.x. In CLI 0.177.4, composer predictions
+no longer inherit the access program selected for the source turn.
 
 For earlier releases and migration examples, see [Upgrading](UPGRADING.md).
 For `go fix` commands and manual replacements, see [Migrate deprecated APIs](MIGRATIONS.md).
