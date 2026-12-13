@@ -34,6 +34,36 @@ review dependencies and record a decision. Keep the API unless removal is
 explicitly approved. For an approved removal, retain the historical mapping
 and set `removed_in` to the removal release's SDK tag.
 
+## Protocol releases
+
+Use a full SDK checkout with tags, a local openai/codex clone in
+`CODEX_REPO_ROOT`, Git, Bash, Go, jq and authenticated GitHub CLI. From the
+repository root run the following commands in order, pausing to review each
+result. The [release skill](.codex/skills/update-codex-protocol/SKILL.md)
+describes branch creation, migration decisions and protected publication.
+
+```bash
+git fetch origin --tags
+updater=.codex/skills/update-codex-protocol/scripts/update_codex_protocol.sh
+"$updater" check
+```
+
+If an update exists, create the release branch and plan. Set `sha` to the
+reported upstream commit. Review dirty paths before using `--allow-dirty`.
+
+```bash
+.github/scripts/verify-release-settings.sh
+"$updater" prepare --expect "$sha" --allow-dirty
+# Review schema and API changes, fix adapters and update upgrade notes.
+"$updater" verify --expect "$sha" --allow-dirty
+```
+
+Preparation previews the new API in isolation, then uses the strict generator.
+Inspect additions and removals together. A renamed or changed declaration
+appears as a removal and an addition. The report compares Go syntax and cannot
+prove behavioral compatibility. An unapproved schema stops preparation. Review
+the differences before changing any digest. Verification never publishes.
+
 ## Tests and coverage
 
 Run the tests and produce the same raw coverage profile used by CI:

@@ -4,7 +4,7 @@ This document describes our development workflow, from task planning to coding, 
 
 ## Tracker and Task Management
 
-For `update-codex-protocol` runs, the release ExecPlan in `plans/update-codex-protocol-rust-vMAJOR.MINOR.PATCH.md` is the tracker. Use its path in the Tracker Mapping section and link the plan in the pull request. Skip all Linear steps and issue ID requirements throughout this workflow unless the user explicitly requests Linear tracking. A check that finds no update needs no plan or issue.
+For `update-codex-protocol` runs, the release ExecPlan in `plans/update-codex-protocol-rust-vMAJOR.MINOR.PATCH.md` is the tracker. Use its path in the Tracker Mapping section and link the plan in the pull request. Skip all Linear steps and issue ID requirements throughout this workflow unless the user explicitly requests Linear tracking. A check that finds no update needs no plan or issue. Complete the local implementation record before merge. Link the planned [annotated tag reference](https://api.github.com/repos/pmenglund/codex-sdk-go/git/ref/tags/v0.177.3) using the candidate SDK version. GitHub Actions records publication in the tag annotation and run summary. Verify it after merge without opening a second PR to edit the plan.
 
 - **Tracker System:** All other work requires a Linear issue.
     - Minor changes and bug fixes are usually individual issues (e.g., “Bug: fix login error”).
@@ -56,8 +56,7 @@ If Linear MCP is unavailable, proceed using the best available context and note 
 
 ## Quality Gates (Validation & Success Criteria)
 
-The required `Quality` workflow is secretless and runs on pushes and pull
-requests with stable check names `Go 1.26` and `Go 1.27`, backed by pinned
+The required `Quality` workflow is secretless and runs on pull requests and through `Main` with stable check names `Go 1.26` and `Go 1.27`, backed by pinned
 toolchains 1.26.12 and 1.27.5. It checks formatting,
 the checksum-verifying Codex installer fixtures, vet, unit tests, race tests,
 Staticcheck v0.8.1, and govulncheck v1.3.0. The Go 1.26 job also records an
@@ -79,11 +78,17 @@ To reproduce a saved input, place it under the package's `testdata/fuzz/<target>
 directory and run `go test -run '^<target>/<input>$' ./<package>`. Commit the
 minimized input alongside the fix so regular tests exercise it.
 
-The `Pinned CLI smoke tests` workflow runs on protected-main pushes that change Go
+`Main` compares the entire push range. For ordinary merges it calls Quality and
+selects smoke tests when relevant. A change to `.github/sdk-version` calls Release,
+which owns both jobs for that commit. A manual retry reuses the selected candidate
+SHA in every job. This keeps one Quality matrix and one CLI check per release.
+
+The `Pinned CLI smoke tests` workflow runs for every release and on protected-main pushes that change Go
 code, dependencies, or the pinned CLI setup. It installs the verified CLI, exports
-its production schemas for the two external codegen tests, and exercises turn
-cancellation and thread archive with a local model provider. The local protocol
-updater also runs the schema tests against its verified source worktree.
+its production schemas, compares the complete tree digest and reproduces all
+generated files. It checks manual structures and unions, then exercises
+cancellation, archive and summary results with a local model provider. Release
+requires Quality and smoke to pass before credentialed tests and publication.
 
 The `Trusted E2E` workflow runs by manual dispatch or as the reusable release
 gate. Its `e2e` GitHub Environment must allow protected branches without
@@ -95,25 +100,45 @@ constructs `CODEX_E2E_LOGIN_PARAMS_JSON` and runs
 
 `.github/sdk-version` is the authoritative SDK release version and is separate
 from the pinned Codex CLI version. A protected `main` merge that changes this
-file automatically starts `Release`. Manual dispatch must name the exact failed
+file automatically invokes `Release` from `Main`. Manual dispatch must name the exact failed
 candidate for an unchanged retry or the exact merged corrective commit after
 fixing a failed release. The workflow derives the tag from that commit, passes reusable
-quality and trusted e2e workflows, then publishes automatically after E2E
-succeeds. E2E and publication require no human approval on the happy path. Its
-publish job has only `contents: write`, refuses conflicting or non-increasing tags, treats an existing tag at the exact gated
-commit as an idempotent success, requires at least v0.145.0 for the typed-union
-migration, and pushes only the new annotated tag.
+Quality and CLI checks, then runs trusted E2E before publishing. The coverage
+job waits up to six minutes for successful Codecov project and patch results on
+the exact candidate. It accepts checks from the Codecov app and statuses from
+its bot. A missing, conflicting or failing verdict blocks publication.
+The publish job has only `contents: write`, refuses conflicting or non-increasing
+tags, requires at least v0.145.0 for the typed-union migration and pushes only
+the new annotated tag.
 
 The local updater script must never stage, commit, tag, or push. The
 `update-codex-protocol` skill may stage reviewed paths by name, commit and push
 a feature branch, open and merge a protected pull request, and monitor the
 automatic Release run. It must never push `main` directly or create a tag.
 
-Repository settings must require the `Quality` checks on `main`, prevent force
-pushes and tag deletion. Both `e2e` and `release` must allow deployments only
+Repository settings must require `Go 1.26`, `Go 1.27` and `Coverage report`
+from GitHub Actions and both `codecov/project` and `codecov/patch` from Codecov on
+`main`. A successful upload alone does not establish the 80% coverage targets.
+Keep strict PR checks, administrator enforcement, and protection against force
+pushes and release tag deletion or rewriting. Both `e2e` and `release` must allow deployments only
 from protected branches and have no required reviewers. Successful validation,
 Quality, E2E, and publication proceed automatically; failed checks block release.
-Until those settings are confirmed in GitHub, release publication is blocked; a local direct push is not a fallback.
+Run `.github/scripts/verify-release-settings.sh` with maintainer access before
+preparing and merging a release. This checks branch protection, the tag ruleset
+including bypass actors, and both environments. Publication rechecks the visible
+tag rules immediately before pushing. It uses the ordinary Actions token, which
+can lack access to the bypass list and branch protection details.
+If settings drift or a job requests approval, stop and report the
+setting and run URL. Leave protection settings and pending approvals to the
+maintainer. Never push directly to resolve a blocked release.
+
+The publication job records the gated SHA, Codex commit, stable schema digest
+and Actions URL in the immutable tag. Read it with `git tag -l --format='%(contents)' vX.Y.Z`
+after fetching tags. Follow the tag reference's `object.url` for the same evidence
+via the API. The job summary also records the verified remote object and commit.
+An unchanged retry verifies the complete annotation against the gated commit
+and preserves the original publication run URL. Conflicting evidence stops the
+retry without changing the existing tag.
 
 If a bad Go module version is published, never move its tag. Tell consumers to
 pin the prior good version, add a `retract` directive in the next corrective

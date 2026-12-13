@@ -9,6 +9,7 @@ trap 'rm -rf "$temp_dir"' EXIT
 write_valid_fixture() {
   mkdir -p "${temp_dir}/.github/codex" "${temp_dir}/protocol"
   printf '0.146.0\n' > "${temp_dir}/.github/codex/version"
+  printf '%064d\n' 8 > "${temp_dir}/.github/codex/schema.sha256"
   printf 'package protocol\n\nconst GeneratedCodexVersion = "0.146.1"\n' > "${temp_dir}/protocol/metadata_gen.go"
   {
     printf '%064d  codex-aarch64-apple-darwin.tar.gz\n' 1
@@ -57,3 +58,7 @@ write_valid_fixture
 printf '%064d  codex-x86_64-unknown-linux-musl.tar.gz\n' 1 >> "${temp_dir}/.github/codex/checksums.txt"
 sed -i.bak '/0004  codex-x86_64-unknown-linux-musl/d' "${temp_dir}/.github/codex/checksums.txt"
 expect_failure "duplicate digest"
+
+write_valid_fixture
+echo invalid > "${temp_dir}/.github/codex/schema.sha256"
+expect_failure "invalid schema digest"
