@@ -1,18 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Read-only maintainer preflight and publication check.
+# GET-only full policy check, plus a separate publication-only subset.
 api=repos/pmenglund/codex-sdk-go
-# GitHub omits bypass actors from the ordinary Actions token. Enforce
-# the visible rules again immediately before publication.
-gh api "$api/rulesets/20775618" | jq -e --arg mode "${1:-full}" '
-  .target=="tag" and .enforcement=="active" and (.bypass_actors==[] or ($mode=="--public-tag-rules" and (has("bypass_actors")|not))) and
+mode="${1:-full}"
+# Endpoint read permission does not guarantee bypass visibility. GitHub documents
+# that bypass_actors is returned only to a caller with write access to the ruleset.
+# Do not infer an empty list, add write scope, or treat the public subset as full evidence.
+ruleset="$(gh api "$api/rulesets/20775618")" || { echo "Cannot read release tag ruleset; attestation unavailable." >&2; exit 1; }
+jq -e 'type=="object"' >/dev/null <<< "$ruleset" || { echo "Invalid release tag ruleset response." >&2; exit 1; }
+if ! jq -e 'has("bypass_actors")' >/dev/null <<< "$ruleset"; then
+  if [[ "$mode" != --public-tag-rules ]]; then
+    echo "Full tag attestation unavailable: bypass_actors was omitted; credential/attestation design remains blocked." >&2
+    exit 3
+  fi
+elif ! jq -e '.bypass_actors | type=="array"' >/dev/null <<< "$ruleset"; then
+  echo "Invalid tag attestation: bypass_actors must be an explicit array." >&2
+  exit 4
+elif ! jq -e '.bypass_actors==[]' >/dev/null <<< "$ruleset"; then
+  echo "Tag policy drift: bypass_actors is nonempty." >&2
+  exit 5
+fi
+jq -e '
+  .target=="tag" and .enforcement=="active" and
   (.conditions.ref_name.include | index("refs/tags/v*") != null) and .conditions.ref_name.exclude==[] and
   ([.rules[].type] | contains(["deletion","non_fast_forward"]))
-' >/dev/null || { echo "Check the immutable v* tag ruleset, including exclusions and bypass actors." >&2; exit 1; }
-if [[ "${1:-}" == --public-tag-rules ]]; then exit 0; fi
+' >/dev/null <<< "$ruleset" || { echo "Check the immutable v* tag ruleset and exclusions." >&2; exit 1; }
+if [[ "$mode" == --public-tag-rules ]]; then
+  echo "Visible tag rules verified; this is not full settings attestation."
+  exit 0
+fi
 
-protection="$(gh api "$api/branches/main/protection")"
+protection="$(gh api "$api/branches/main/protection")" || { echo "Cannot read main branch protection; full attestation unavailable." >&2; exit 1; }
 jq -e '
   .required_status_checks.strict and .enforce_admins.enabled and
   (.required_pull_request_reviews != null) and .allow_force_pushes.enabled == false
