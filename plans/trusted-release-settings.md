@@ -18,7 +18,7 @@ The user's 2026-12-16 instruction to move verification out of Cloud is tracked i
 - [x] (2026-12-16) Researched GitHub dispatch commit identity, reusable caller context, and Administration read permissions.
 - [x] (2026-12-16) Implemented the trusted verifier, exact-context consumer, publication dependency, and offline failure fixtures.
 - [x] (2026-12-16) All shell fixtures, nine new entry-point test groups, Actionlint 1.7.7, and `go test ./...` on Go 1.26.12 and 1.27.5 passed. Reviewed credential flow and unchanged SDK metadata.
-- [ ] Publish the isolated branch and open a draft PR; leave it unmerged.
+- [x] (2026-12-16) Published `codex/trusted-release-settings` and opened draft [PR #53](https://github.com/pmenglund/codex-sdk-go/pull/53); left it unmerged. Implementation commit: `8a619ad50194256e9f6d308edb579c4f27d6cbb7`.
 - [ ] Maintainer setup and live end-to-end verification. No setup changes are authorized in this task.
 
 ## Surprises & Discoveries
@@ -42,6 +42,8 @@ Do not use a repository secret, broaden Cloud access, change native required-che
 Implementation and local verification are complete. All shell fixtures, Actionlint 1.7.7 and both pinned Go test suites passed. Nine new test groups exercise the actual request/verify/produce commands and the publication step, including HTTP 403, missing credential, settings drift, wrong check App, hidden bypass list, incorrect run SHA/path/workflow/event/repository, stale/missing/future evidence, changed main/PR refs, wrong release ancestry, and publication output binding. The full existing policy check is unchanged. SDK version, pinned upstream metadata, generated code, native required checks, E2E credential flow, and immutable publication logic are unchanged.
 
 This plan does not claim a successful live full settings read. Live verification needs maintainer setup and a trusted base-branch copy of the workflow; a feature-branch dispatch is not acceptable evidence. The actual requester stopped before dispatch at the missing workflow lookup. The infrastructure PR must remain draft and unmerged until the bootstrap boundary is explicitly resolved, independent PR review is complete, and the gate is exercised end to end. No secret, protection, environment, permission, approval or release was changed.
+
+Draft [PR #53](https://github.com/pmenglund/codex-sdk-go/pull/53) contains the isolated implementation on `codex/trusted-release-settings`. Its ordinary Quality checks are separate from the new trusted settings gate's pending live acceptance. The PR check results and head commit are the current hosted evidence; the draft hold remains in effect regardless of those check results.
 
 ## Context and Orientation
 
@@ -78,3 +80,5 @@ Use Python 3 standard library, Bash, jq, Git, authenticated GitHub CLI, and the 
 Revision note: Created 2026-12-16 for the explicitly authorized infrastructure draft; the 0.178.0 release remains stopped.
 
 Revision note: Implementation and offline verification completed 2026-12-16; recorded the actual fail-closed requester result and separate setup/live-review hold.
+
+Revision note: Recorded the published draft handoff on 2026-12-16. No merge or release was requested or performed.
