@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import re
 import subprocess
 import tempfile
 import textwrap
@@ -34,7 +35,7 @@ elif route=='actions/workflows/release-settings.yml':
     if scenario=='missing_workflow': fail()
     data={'id':7,'path':'.github/workflows/release-settings.yml','state':'active'}
 elif route.startswith('environments/'):
-    if scenario=='missing_environment': fail()
+    if scenario in ('missing_environment','environment_403'): fail()
     data={'name':route.split('/')[-1], 'deployment_branch_policy':{
       'protected_branches':True,'custom_branch_policies':False},'protection_rules':[{'type':'branch_policy'}]}
     if scenario=='environment_drift': data['protection_rules']=[{'type':'required_reviewers'}]
@@ -64,10 +65,15 @@ elif route=='branches/main/protection':
     if scenario=='settings_drift': data['required_status_checks']['strict']=False
     if scenario=='wrong_app': data['required_status_checks']['checks'][0]['app_id']=254
 elif route.startswith('rulesets/'):
-    data={'target':'tag','enforcement':'active','bypass_actors':[],
+    # This is synthetic API evidence, not a claim about read-only credentials.
+    data={'target':'tag','enforcement':'active',
       'conditions':{'ref_name':{'include':['refs/tags/v*'],'exclude':[]}},
       'rules':[{'type':'deletion'},{'type':'non_fast_forward'}]}
-    if scenario=='hidden_bypass': del data['bypass_actors']
+    state=os.environ.get('BYPASS_STATE','omitted')
+    if state=='empty':data['bypass_actors']=[]
+    if state=='nonempty':data['bypass_actors']=[{'actor_id':1,'actor_type':'Integration','bypass_mode':'always'}]
+    if state=='invalid':data['bypass_actors']=None
+    if scenario=='hidden_bypass':data.pop('bypass_actors',None)
 elif route.startswith('actions/runs/') or route.startswith('actions/workflows/7/runs?'):
     req=state['request']; ts=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(
       seconds=700 if scenario=='stale' else 5)).isoformat()
@@ -115,10 +121,11 @@ class EntryPoints(unittest.TestCase):
                     "GITHUB_WORKFLOW_REF": f"{REPO}/.github/workflows/release-settings.yml@refs/heads/main",
                     "GITHUB_OUTPUT": str(self.root / "output"), "PR_NUMBER": "53",
                     "EXPECTED_HEAD": HEAD, "EXPECTED_BASE": self.base, "REQUEST_ID": REQUEST,
-                    "CANDIDATE_SHA": ""}
+                    "CANDIDATE_SHA": "", "BYPASS_STATE": "empty"}
         self.reset()
 
     def reset(self):
+        (self.root / "output").unlink(missing_ok=True)
         (self.root / "state.json").write_text(json.dumps({"request": {
             "pr_number": "53", "head_sha": HEAD, "base_sha": self.base, "request_id": REQUEST}}))
 
@@ -161,6 +168,41 @@ class EntryPoints(unittest.TestCase):
                     {"REQUEST_ID": "$(false)"}, {"GITHUB_REPOSITORY": "attacker/fork"}):
             with self.subTest(env=env):
                 self.command("produce", ok=False, **env)
+
+    def test_bypass_evidence_states_are_distinct(self):
+        self.command("produce", BYPASS_STATE="empty")
+        for state, message in (("omitted", "bypass_actors was omitted"),
+                               ("nonempty", "bypass_actors is nonempty"),
+                               ("invalid", "bypass_actors must be an explicit array")):
+            self.reset()
+            with self.subTest(state=state):
+                result = self.command("produce", ok=False, BYPASS_STATE=state)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn("Full settings verified", result.stdout)
+                self.assertFalse((self.root / "output").exists())
+
+    def test_authenticated_environment_read_fails_closed(self):
+        result = self.command("environment", ok=False, SCENARIO="environment_403")
+        self.assertIn("GitHub API denied or failed: environments/settings-verification", result.stderr)
+        self.command("request", ok=False, SCENARIO="environment_403")
+        self.command("produce", ok=False, SCENARIO="environment_403")
+
+    def test_actions_read_is_explicit_through_relevant_callers(self):
+        def job(filename, name):
+            text = (ROOT / ".github/workflows" / filename).read_text().split("\njobs:\n", 1)[1]
+            return re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\Z)", text).group(1)
+
+        for filename, name in (("main.yml", "release"), ("release.yml", "settings"),
+                               ("release-settings.yml", "context")):
+            with self.subTest(workflow=filename, job=name):
+                block = job(filename, name)
+                permissions = re.search(r"(?m)^    permissions:\n((?:      [^\n]+\n)+)", block)
+                self.assertIsNotNone(permissions)
+                self.assertIn("      actions: read\n", permissions.group(1))
+        self.assertNotIn("actions: read", job("release.yml", "publish-tag"))
+        self.assertNotIn("actions: read", job("release.yml", "quality"))
+        self.assertNotIn("actions: read", job("release.yml", "e2e"))
+        self.assertNotIn("actions: read", job("release-settings.yml", "verify"))
 
     def test_consumer_rejects_wrong_stale_and_missing_verdicts(self):
         self.verify()

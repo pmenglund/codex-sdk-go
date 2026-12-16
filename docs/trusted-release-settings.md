@@ -1,48 +1,69 @@
 # Trusted release settings verification
 
-The Cloud integration cannot read branch protection. Full verification runs in
-`Release settings` on protected `main`, using only code from that exact main
+The Cloud integration cannot read branch protection. The draft `Release settings`
+workflow is designed to verify on protected `main`, using only code from that exact main
 commit. It never checks out a PR head, installs candidate dependencies, runs
 candidate scripts, uploads artifacts, or passes its separate read credential to
 tests or publication. `verify-release-settings.sh` remains the full policy check.
 Its `--public-tag-rules` mode is only the additional immediate publication check;
 it cannot satisfy a full verdict.
 
-## Pending maintainer setup
+## Blocked attestation design
 
 This infrastructure patch does not create or change any GitHub setting or
-credential. Until setup and live acceptance are complete, leave its PR draft and
+credential. Until the attestation design and live acceptance are resolved, leave its PR draft and
 unmerged. The Codex 0.178.0 update remains stopped.
 
-A maintainer must separately establish a dedicated GitHub environment named
-`settings-verification`, restricted to protected branches with no custom branch
-patterns and no reviewer, timer, or other protection-rule types. The verifier
-also requires protected `refs/heads/main`, the expected repository, trusted
-checkout SHA, and the approved caller workflow. Its context job and requester
-reject an absent or drifted environment before verification. Do not dispatch
-until this environment has been explicitly provisioned and reviewed; GitHub can
-otherwise create environments referenced by workflows.
+The earlier Administration-read token recipe is withdrawn. GitHub's
+[Get a repository ruleset](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset)
+supports reading endpoint data with Metadata read or Rulesets read, but separately
+states that `bypass_actors` is returned only when the caller has write access to
+the ruleset. A successful endpoint read, branch-protection read, or public tag
+rule read therefore does not establish complete bypass visibility. Administration
+read is documented for branch protection; it has not been proven to provide
+the bypass evidence needed here.
 
-Put `SETTINGS_READ_TOKEN` **only in this environment**, never in repository or
-organization secrets, `release`, `e2e`, Cloud variables, or a candidate checkout.
-Use an expiring fine-grained token limited to `pmenglund/codex-sdk-go` with
-Administration: read, Actions: read, Contents: read, Pull requests: read, and
-Metadata: read.
-Administration read is needed for branch protection and complete ruleset bypass
-visibility; Actions read covers environment policy reads, and other reads bind
-main, PRs, and release ancestry. No write, approvals, secrets, workflow-write, or organization
-permissions are needed by this credential. A repository-scoped read-only GitHub
-App credential with equivalent access is an alternative, but issuance/renewal
-must preserve this trusted-job boundary. This patch creates neither an App nor
-a token broker.
+The full checker treats an omitted `bypass_actors` property as unavailable evidence
+and stops with classification 3. An explicit empty array passes only the bypass
+portion of the check; all other policy checks still apply. A nonempty array is
+policy drift (classification 5). Null or another non-array value is invalid
+evidence (classification 4). The publication-only `--public-tag-rules` subset may
+check visible rules when the property is absent, but it never supplies full
+attestation. No list is supplied from static configuration or a default value.
 
-The ordinary Actions token handles trusted checkout and the public environment
-read; it is never assumed to have Administration read. The separate credential
-is exposed only to the trusted producer step. No `secrets: inherit` is used.
-Publication keeps only its ordinary Actions token. Missing, expired,
-insufficient, or inaccessible credentials fail closed. Do not print tokens,
-enable shell tracing, add untrusted actions, or relax environment policy to
-diagnose a failure.
+No genuinely least-privilege complete bypass-attestation path has been verified
+in this task. `SETTINGS_READ_TOKEN` is an inert draft placeholder, not an approved
+credential recipe. Do not create a token, add write scope, broaden Actions or
+Cloud credentials, or create/change an environment to make this draft pass.
+The design remains blocked. Any external attestation mechanism or credential
+change needs separate authorization and review, including its freshness,
+provenance, and exact head/base binding. No unverified alternative is offered.
+
+The proposed `settings-verification` environment would isolate any separately
+authorized future verifier credential. The code requires protected-branch-only
+policy, no custom branch patterns or approval/timer rules, plus protected main,
+the expected repository, trusted checkout SHA, and an approved caller workflow.
+That boundary does not solve the bypass-visibility problem. No environment or
+credential is provisioned by this patch; do not dispatch the draft. GitHub can
+create environments referenced by workflows.
+
+The context job deliberately uses an authenticated environment GET. Its ordinary
+Actions token has explicit `actions: read` and `contents: read`. The reusable
+caller chain explicitly permits Actions read only at `Main.release`,
+`Release.settings`, and `Release settings.context`; other jobs keep their
+existing restrictions. Reusable workflows cannot escalate beyond caller grants.
+There is no anonymous fallback and no assumption that public availability makes
+an authenticated call authorized. GitHub's
+[environment endpoint documentation](https://docs.github.com/en/rest/deployments/environments#get-an-environment)
+lists Actions read for fine-grained authenticated calls and separately permits
+anonymous public-resource reads. Fixtures verify wiring and denial behavior,
+not hosted access.
+
+No `secrets: inherit` is used. The placeholder is referenced only by the trusted
+producer step; it does not enter candidate tests, artifacts, logs, Cloud or the
+publish job. Publication keeps only its ordinary Actions token. Missing or
+insufficient evidence fails closed. Do not print tokens, enable shell tracing,
+or relax policy to diagnose a failure.
 
 Cloud needs its existing repository access plus Actions read/write to dispatch
 and inspect this workflow and PR read access to bind context. This patch expands
@@ -50,7 +71,11 @@ no Cloud permission. If dispatch is unavailable, stop and report it. A maintaine
 may dispatch the exact request on main and provide its run ID to `verify` below;
 that still needs the unique request identifier and exact reviewed head/base.
 
-## Request a full verdict
+## Dormant operator entry points
+
+These commands document the candidate interface after a separately authorized
+design decision and live acceptance. Do not use them to resume release work or
+dispatch the draft while complete bypass attestation remains unresolved.
 
 Always run the requester from trusted main code, including before merge. After
 fetching, copy the single helper out of main to a temporary directory outside the
@@ -111,7 +136,9 @@ Run `bash .github/scripts/test-trusted-release-settings.sh` and the existing
 release-settings fixture for offline success and denial/drift/identity/age/ref
 movement cases. Fake-CLI fixtures do not establish live access.
 
-The workflow must exist on trusted main before a main dispatch can run it. A
+The bypass-attestation design must first be resolved without an assumed read-only
+token capability. Separately authorized setup and trusted-main bootstrap would
+then be needed. The workflow must exist on trusted main before a main dispatch can run it. A
 feature-branch dispatch is rejected and is not an acceptable pilot. Resolving
 this bootstrap step needs a separate maintainer decision; do not merge this
 draft or relax the gate to manufacture live evidence. Live acceptance must

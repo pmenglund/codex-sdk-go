@@ -66,9 +66,11 @@ Inspect additions and removals together. A renamed or changed declaration
 appears as a removal and an addition. The report compares Go syntax and cannot
 prove behavioral compatibility. An unapproved schema stops preparation. Review
 the differences before changing any digest. Verification never publishes.
-Follow [Trusted release settings](docs/trusted-release-settings.md) for setup,
-fresh exact-head/base verification immediately before merge, and the separate
-full settings job before publication. Missing setup or evidence stops the run.
+The [trusted settings design](docs/trusted-release-settings.md) is blocked on
+complete bypass attestation. The earlier read-only token recipe is withdrawn;
+do not create credentials, add write scope, or run the commands above until a
+separately authorized design and live validation resolve that boundary. Omitted
+bypass evidence is never an empty list or a full verdict.
 
 ## Tests and coverage
 

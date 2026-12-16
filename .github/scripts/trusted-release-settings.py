@@ -46,7 +46,7 @@ def environment():
             data.get("deployment_branch_policy") == {
                 "protected_branches": True, "custom_branch_policies": False} and
             [rule.get("type") for rule in data.get("protection_rules", [])] == ["branch_policy"],
-            "Verifier environment missing or policy drifted; maintainer setup/review required")
+            "Verifier environment missing or policy drifted; draft remains blocked")
 
 
 def current_main():
@@ -159,7 +159,8 @@ def produce():
             os.environ.get("GITHUB_REF") == "refs/heads/main" and
             os.environ.get("GITHUB_REF_PROTECTED") == "true",
             "Settings verifier must execute on protected main in this repository")
-    require(bool(os.environ.get("GH_TOKEN")), "Missing environment-scoped SETTINGS_READ_TOKEN")
+    require(bool(os.environ.get("GH_TOKEN")),
+            "Full attestation unavailable: credential design unresolved (SETTINGS_READ_TOKEN unset)")
     base = sha(os.environ.get("GITHUB_SHA", ""))
     checked_out = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     require(checked_out == base, "Verifier checkout differs from trusted workflow SHA")
@@ -184,7 +185,14 @@ def produce():
     script = Path(__file__).resolve().with_name("verify-release-settings.sh")
     result = subprocess.run(["bash", str(script)], env={**os.environ, "GH_HOST": "github.com"},
                             text=True, capture_output=True, check=False, timeout=120)
-    require(result.returncode == 0, "Full settings check failed: missing read permission or policy drift; inspect settings with maintainer access")
+    # Forward only fixed classifications from the trusted checker, never raw process output.
+    failures = {
+        3: "Full attestation unavailable: bypass_actors was omitted; credential/attestation design remains blocked",
+        4: "Invalid tag attestation: bypass_actors must be an explicit array",
+        5: "Tag policy drift: bypass_actors is nonempty",
+    }
+    require(result.returncode == 0, failures.get(result.returncode,
+            "Full settings check failed: API access unavailable or policy drift; draft remains blocked"))
     environment()
     context(pr, head, base, candidate=bool(candidate))
     verified = int(time.time())

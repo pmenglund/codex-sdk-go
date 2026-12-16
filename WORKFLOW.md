@@ -130,9 +130,16 @@ outside the candidate checkout and bind the fresh verdict to the exact reviewed
 PR head and current main/base. A main-attached dispatch run is not a native
 head-SHA check. The verifier retains `verify-release-settings.sh` for branch
 protection, exact check/App pairs, tag rules including bypass actors, and both
-environments. It alone receives the repository-only read credential from the
-dedicated protected `settings-verification` environment. Missing setup,
-permission, successful fresh evidence, changed refs, or drift stops the run.
+environments. Its credential/attestation design remains blocked: a ruleset GET
+can omit `bypass_actors`, and the earlier Administration-read token recipe has
+been withdrawn. Omission is unavailable evidence, explicit empty is only a
+bypass-list pass, and nonempty is drift. Do not provision a token, add write
+scope, or equate branch/public tag reads with full attestation. The proposed
+`settings-verification` environment is an isolation boundary, not a solution
+to visibility. The authenticated context-job environment read receives explicit
+Actions read through only `Main.release`, `Release.settings`, and
+`Release settings.context`. Missing complete evidence, access, successful fresh
+verdicts, changed refs, or drift stops the run.
 After E2E, a separate trusted verifier job gates publication with the same full
 check and exact candidate/base outputs. Publication also rechecks visible tag
 rules immediately before pushing with its ordinary Actions token, which can

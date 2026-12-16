@@ -116,6 +116,9 @@ jobs:
 
   settings:
     needs: [validate-release, quality, smoke, e2e]
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/release-settings.yml
     with:
       candidate_sha: ${{ needs.validate-release.outputs.candidate_sha }}
