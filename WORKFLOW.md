@@ -123,11 +123,28 @@ Keep strict PR checks, administrator enforcement, and protection against force
 pushes and release tag deletion or rewriting. Both `e2e` and `release` must allow deployments only
 from protected branches and have no required reviewers. Successful validation,
 Quality, E2E, and publication proceed automatically; failed checks block release.
-Run `.github/scripts/verify-release-settings.sh` with maintainer access before
-preparing and merging a release. This checks branch protection, the tag ruleset
-including bypass actors, and both environments. Publication rechecks the visible
-tag rules immediately before pushing. It uses the ordinary Actions token, which
-can lack access to the bypass list and branch protection details.
+Request the full settings check through the trusted-main Actions verifier before
+preparing and immediately before merging a release. Follow
+`docs/trusted-release-settings.md`: run the requester copied from `origin/main`
+outside the candidate checkout and bind the fresh verdict to the exact reviewed
+PR head and current main/base. A main-attached dispatch run is not a native
+head-SHA check. The verifier retains `verify-release-settings.sh` for branch
+protection, exact check/App pairs, tag rules including bypass actors, and both
+environments. Its credential/attestation design remains blocked: a ruleset GET
+can omit `bypass_actors`, and the earlier Administration-read token recipe has
+been withdrawn. Omission is unavailable evidence, explicit empty is only a
+bypass-list pass, and nonempty is drift. Do not provision a token, add write
+scope, or equate branch/public tag reads with full attestation. The proposed
+`settings-verification` environment is an isolation boundary, not a solution
+to visibility. The authenticated context-job environment read receives explicit
+Actions read through only `Main.release`, `Release.settings`, and
+`Release settings.context`. Missing complete evidence, access, successful fresh
+verdicts, changed refs, or drift stops the run.
+After E2E, a separate trusted verifier job gates publication with the same full
+check and exact candidate/base outputs. Publication also rechecks visible tag
+rules immediately before pushing with its ordinary Actions token, which can
+lack access to bypass actors and branch protection. That public subset never
+replaces the full check. No extra credential enters candidate jobs or publishing.
 If settings drift or a job requests approval, stop and report the
 setting and run URL. Leave protection settings and pending approvals to the
 maintainer. Never push directly to resolve a blocked release.
