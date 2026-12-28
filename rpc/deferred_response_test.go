@@ -333,3 +333,38 @@ func TestDeferredServerResponseFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestSandboxRetryGetsIndependentApproval(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		transport := newChannelTransport()
+		handler := commandApprovalHandler{approve: func(_ context.Context, params protocol.CommandExecutionRequestApprovalParams) (*protocol.CommandExecutionRequestApprovalResponse, error) {
+			if params.ItemID != "item" || params.Kind != protocol.CommandExecutionApprovalKindCommand {
+				t.Errorf("unexpected approval for item %q, kind %q", params.ItemID, params.Kind)
+			}
+			if params.ApprovalID == nil {
+				return commandApprovalResponse("accept"), nil
+			}
+			if *params.ApprovalID != "retry" {
+				t.Errorf("unexpected retry approval ID %q", *params.ApprovalID)
+			}
+			return commandApprovalResponse("decline"), nil
+		}}
+		client := NewClient(transport, ClientOptions{RequestHandler: handler})
+		defer client.Close()
+
+		for i, request := range []struct {
+			approvalID any
+			decision   string
+		}{{nil, "accept"}, {"retry", "decline"}} {
+			id := NewIntRequestID(int64(i + 1))
+			transport.pushReadLine(mustJSON(JSONRPCRequest{
+				ID: id, Method: "item/commandExecution/requestApproval",
+				Params: mustRaw(map[string]any{
+					"threadId": "thread", "turnId": "turn", "itemId": "item",
+					"startedAtMs": 1, "environmentId": nil, "approvalId": request.approvalID,
+				}),
+			}))
+			requireServerReply(t, transport, i+1, JSONRPCResponse{ID: id, Result: mustRaw(commandApprovalResponse(request.decision))})
+		}
+	})
+}

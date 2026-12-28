@@ -52,6 +52,24 @@ if errors.As(err, &overflow) {
 }
 ```
 
+## Resuming a thread
+
+Subscribe before calling `ThreadResume` if you need to follow a running turn.
+After the response, Codex can replay `item/started` for unfinished items
+missing from that response. Merge these by item ID. A replay can already
+contain assistant text or the last 20,000 characters of command output.
+Commands that outlive their turn can still finish without a start event.
+
+If you cache item pages across a resume, read `ThreadTurnsListResponse.ItemsRevision`
+with `ItemsView: protocol.TurnItemsViewNotLoaded` before fetching the items.
+Read it again after both the fetch and resume finish. Reuse the pages only
+if both revisions and `ThreadResumeResponse.ItemsRevision` are non-nil and
+all three strings match. Otherwise, fetch the items again.
+
+For eligible experimental summaries, finish all metadata pages before the last
+revision check. Reuse summaries only for turns that remain completed, with the
+same ordered turn IDs and output options. Always use fresh headers and cursors.
+
 ## Protocol unions
 
 Discriminated protocol unions are concrete generated wrapper types rather than

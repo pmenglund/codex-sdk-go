@@ -1,6 +1,6 @@
 # Upgrading the Codex Go SDK
 
-The [README](README.md#updating-to-protocol-01774) covers the latest update.
+The [README](README.md#updating-to-protocol-01790) covers the latest update.
 If you skipped releases, read the sections after your installed version
 from oldest to newest. Each section describes the SDK at that release.
 Use the [API migration guide](MIGRATIONS.md) to preview automatic edits
@@ -9,6 +9,17 @@ and find the remaining manual steps.
 `protocol.GeneratedCodexVersion` identifies the upstream wire schema.
 The Go module tag identifies the SDK release. Check
 [CLI compatibility](docs/usage.md#codex-cli-compatibility) before upgrading.
+
+## Updating to protocol 0.177.4
+
+No Go code changes are needed when upgrading from v0.177.3. The stable
+JSON schemas and RPC signatures are unchanged.
+
+The SDK supports Codex CLI 0.177.x. In CLI 0.177.4, composer predictions
+no longer inherit the access program selected for the source turn.
+
+For earlier releases and migration examples, see [Upgrading](UPGRADING.md).
+For `go fix` commands and manual replacements, see [Migrate deprecated APIs](MIGRATIONS.md).
 
 ## Updating to protocol 0.177.3
 

@@ -27,6 +27,18 @@ callbacks := &codex.ServerRequestCallbacks{
 client, err := codex.New(ctx, codex.Options{RequestHandler: callbacks})
 ```
 
+## Command retries
+
+Handle each `ApproveCommandExecution` callback independently. An initial
+command approval normally has a nil `ApprovalID`. If Codex asks to retry
+outside the sandbox, the new request has the same `ItemID` and a distinct
+`ApprovalID`. Ask again and keep the original decision separate. Subcommands
+and stdin requests also use approval IDs, so a non-nil ID alone does not
+identify a retry.
+
+`AutoApproveHandler` accepts ordinary command retries automatically. Use a
+custom callback if a person must decide whether to allow the retry.
+
 ## Wait for a human decision
 
 For a human approval that may stay pending, return a deferred response from

@@ -501,6 +501,8 @@ type ThreadResumeResponse struct {
 	ReasoningEffort         *ReasoningEffort   `json:"reasoningEffort,omitempty"`
 	MultiAgentMode          json.RawMessage    `json:"multiAgentMode,omitempty"`
 	InitialTurnsPage        *TurnsPage         `json:"initialTurnsPage,omitempty"`
+	// ItemsRevision identifies the persisted items at resume. A nil value prevents cache reuse.
+	ItemsRevision *string `json:"itemsRevision,omitempty"`
 }
 
 // ThreadForkResponse is the response payload for thread/fork.
@@ -633,6 +635,8 @@ type ThreadTurnsListResponse struct {
 	Data            []Turn  `json:"data"`
 	NextCursor      *string `json:"nextCursor,omitempty"`
 	BackwardsCursor *string `json:"backwardsCursor,omitempty"`
+	// ItemsRevision is an opaque revision of persisted items, when available.
+	ItemsRevision *string `json:"itemsRevision,omitempty"`
 }
 
 // ThreadItemEntry associates a history item with its turn.
@@ -1206,6 +1210,7 @@ type CommandExecutionRequestApprovalParams struct {
 	StartedAtMs   int64                        `json:"startedAtMs"`
 	EnvironmentID *string                      `json:"environmentId"`
 
+	// ApprovalID distinguishes callbacks for the same item, including a retry outside the sandbox.
 	ApprovalID *string `json:"approvalId,omitempty"`
 	Reason     *string `json:"reason,omitempty"`
 

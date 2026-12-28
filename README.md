@@ -10,7 +10,7 @@ over JSON-RPC on standard input and output.
 ## Requirements
 
 - Go 1.26.12 or newer. If you use Go 1.27, use 1.27.5 or newer.
-- Codex CLI 0.177.x on your `PATH`, signed in and ready to use. Check the
+- Codex CLI 0.179.x on your `PATH`, signed in and ready to use. Check the
   version with `codex --version`. The SDK checks the
   [major and minor versions](docs/usage.md#codex-cli-compatibility) at startup.
 
@@ -91,13 +91,25 @@ replace `quickstart` with another example directory.
 - [Go API reference](https://pkg.go.dev/github.com/pmenglund/codex-sdk-go) lists exported types and methods.
 - [Contributing](CONTRIBUTING.md) explains how to run tests, measure coverage, and benchmark memory use.
 
-## Updating to protocol 0.177.4
+## Updating to protocol 0.179.0
 
-No Go code changes are needed when upgrading from v0.177.3. The stable
-JSON schemas and RPC signatures are unchanged.
+Upgrade the Codex CLI to 0.179.x. If you use positional literals for
+`protocol.ThreadResumeResponse`, `protocol.ThreadTurnsListResponse` or
+`protocol.ConfigRequirements`, switch to named fields before upgrading from
+v0.177.4. RPC methods, interfaces and callbacks keep their signatures.
 
-The SDK supports Codex CLI 0.177.x. In CLI 0.177.4, composer predictions
-no longer inherit the access program selected for the source turn.
+- A retry outside the sandbox needs a [separate approval](docs/approvals.md#command-retries).
+  The command keeps its `ItemID` and gets a new `ApprovalID`. Never reuse
+  the first decision based on `ItemID` alone.
+- Resume and turn-list responses expose an optional `ItemsRevision`.
+  See [resuming a thread](docs/rpc.md#resuming-a-thread) for cache checks
+  and replayed `item/started` notifications.
+- `ConfigRequirements.WorkspaceAnnouncements` lists managed messages in
+  display order. Command and MCP tool hooks can opt into workspace roots
+  with `includeWorkspaceRoots`.
+- Update exhaustive switches for `gatewaySpendLimitExceeded` in
+  `CodexErrorInfo` and for new `ThreadTurnMetadataRecord` kinds including
+  file edits, tool calls, agents and generated images.
 
 For earlier releases and migration examples, see [Upgrading](UPGRADING.md).
 For `go fix` commands and manual replacements, see [Migrate deprecated APIs](MIGRATIONS.md).
