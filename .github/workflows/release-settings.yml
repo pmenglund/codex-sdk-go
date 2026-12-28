@@ -1,0 +1,91 @@
+name: Release settings
+run-name: 'Settings ${{ inputs.request_id }} pr=${{ inputs.pr_number }} head=${{ inputs.head_sha }} base=${{ inputs.base_sha }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number, or 0 for main preflight
+        required: true
+        type: string
+      head_sha:
+        description: Exact reviewed PR head, or main SHA for preflight
+        required: true
+        type: string
+      base_sha:
+        description: Exact current main SHA
+        required: true
+        type: string
+      request_id:
+        description: Unique 32-character lowercase hexadecimal request ID
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      candidate_sha:
+        description: Exact protected-main release candidate
+        required: true
+        type: string
+    outputs:
+      candidate_sha:
+        value: ${{ jobs.verify.outputs.candidate_sha }}
+      base_sha:
+        value: ${{ jobs.verify.outputs.base_sha }}
+      verified_at:
+        value: ${{ jobs.verify.outputs.verified_at }}
+
+permissions:
+  contents: read
+
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require trusted invocation
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          PROTECTED: ${{ github.ref_protected }}
+        run: |
+          [[ "$REPOSITORY" == pmenglund/codex-sdk-go && "$REF" == refs/heads/main && "$PROTECTED" == true ]]
+          [[ "$EVENT_NAME" == workflow_dispatch || "$EVENT_NAME" == push ]]
+      - name: Checkout trusted workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require existing restricted verifier environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/trusted-release-settings.py environment
+
+  verify:
+    needs: context
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: settings-verification
+    outputs:
+      candidate_sha: ${{ steps.verify.outputs.candidate_sha }}
+      base_sha: ${{ steps.verify.outputs.base_sha }}
+      verified_at: ${{ steps.verify.outputs.verified_at }}
+    steps:
+      - name: Checkout trusted workflow commit only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify full settings and exact context
+        id: verify
+        env:
+          GH_TOKEN: ${{ secrets.SETTINGS_READ_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          EXPECTED_HEAD: ${{ inputs.head_sha }}
+          EXPECTED_BASE: ${{ inputs.base_sha }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: python3 .github/scripts/trusted-release-settings.py produce

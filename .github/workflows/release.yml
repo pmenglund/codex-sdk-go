@@ -114,9 +114,18 @@ jobs:
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
+  settings:
+    needs: [validate-release, quality, smoke, e2e]
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/release-settings.yml
+    with:
+      candidate_sha: ${{ needs.validate-release.outputs.candidate_sha }}
+
   publish-tag:
     name: Publish ${{ needs.validate-release.outputs.tag }}
-    needs: [validate-release, quality, smoke, e2e]
+    needs: [validate-release, quality, smoke, e2e, settings]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -142,6 +151,21 @@ jobs:
           .github/scripts/release-tag-state.sh "$REQUESTED_TAG" HEAD >/dev/null
           .github/scripts/validate-codex-metadata.sh
           .github/scripts/test-install-codex-cli.sh
+
+      - name: Require fresh full settings verdict for this candidate and main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ needs.validate-release.outputs.candidate_sha }}
+          SETTINGS_CANDIDATE: ${{ needs.settings.outputs.candidate_sha }}
+          SETTINGS_BASE: ${{ needs.settings.outputs.base_sha }}
+          VERIFIED_AT: ${{ needs.settings.outputs.verified_at }}
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ && "$SETTINGS_CANDIDATE" == "$CANDIDATE_SHA" ]]
+          [[ "$SETTINGS_BASE" =~ ^[0-9a-f]{40}$ && "$VERIFIED_AT" =~ ^[0-9]{10}$ ]]
+          age=$(( $(date +%s) - VERIFIED_AT ))
+          [[ "$age" -ge 0 && "$age" -le 600 ]]
+          current_main="$(gh api repos/pmenglund/codex-sdk-go/branches/main --jq '.commit.sha')"
+          [[ "$current_main" == "$SETTINGS_BASE" ]]
 
       - name: Create and push immutable tag only
         shell: bash

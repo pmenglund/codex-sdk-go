@@ -44,6 +44,7 @@ jobs:
     needs: route
     if: needs.route.outputs.release == 'true'
     permissions:
+      actions: read
       contents: write
       checks: read
       statuses: read

@@ -52,7 +52,10 @@ If an update exists, create the release branch and plan. Set `sha` to the
 reported upstream commit. Review dirty paths before using `--allow-dirty`.
 
 ```bash
-.github/scripts/verify-release-settings.sh
+# Use trusted main code outside the candidate checkout; setup must exist first.
+settings_tmp="$(mktemp -d)"
+git show origin/main:.github/scripts/trusted-release-settings.py > "$settings_tmp/settings.py"
+python3 "$settings_tmp/settings.py" request
 "$updater" prepare --expect "$sha" --allow-dirty
 # Review schema and API changes, fix adapters and update upgrade notes.
 "$updater" verify --expect "$sha" --allow-dirty
@@ -63,6 +66,11 @@ Inspect additions and removals together. A renamed or changed declaration
 appears as a removal and an addition. The report compares Go syntax and cannot
 prove behavioral compatibility. An unapproved schema stops preparation. Review
 the differences before changing any digest. Verification never publishes.
+The [trusted settings design](docs/trusted-release-settings.md) is blocked on
+complete bypass attestation. The earlier read-only token recipe is withdrawn;
+do not create credentials, add write scope, or run the commands above until a
+separately authorized design and live validation resolve that boundary. Omitted
+bypass evidence is never an empty list or a full verdict.
 
 ## Tests and coverage
 
